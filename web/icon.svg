@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="icon-title">
+  <title id="icon-title">DualGrid Autotile Editor</title>
+  <rect width="256" height="256" rx="48" fill="#262b44" />
+  <g stroke="#2ce8f5" stroke-width="4" opacity="0.8">
+    <path d="M64 0V256M192 0V256M0 64H256M0 192H256" />
+  </g>
+  <g fill="none" stroke="#ff0044" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="8" y="8" width="240" height="240" rx="36" />
+    <path d="M128 0V256M0 128H256" />
+  </g>
+</svg>

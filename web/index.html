@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <title>DualGrid Autotile Editor</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="icon" type="image/png" sizes="512x512" href="./icon.png" />
+    <link rel="apple-touch-icon" href="./icon.png" />
+    <link rel="stylesheet" href="./css/style.css" />
+    <script
+      data-goatcounter="https://dualgrideditor.goatcounter.com/count"
+      async
+      src="//gc.zgo.at/count.js"
+    ></script>
+  </head>
+  <body>
+    <header class="app-header">
+      <div class="header-leading">
+        <div class="brand">
+          <img class="brand-mark" src="./icon.svg" alt="" width="22" height="22" />
+          <span>DualGrid Autotile Editor</span>
+        </div>
+        <nav class="mode-nav" aria-label="Editor mode">
+          <button id="mode-generator" class="mode-button is-active" type="button">Generator</button>
+          <button id="mode-importer" class="mode-button" type="button">Importer</button>
+        </nav>
+      </div>
+      <div id="status" class="status-bar" role="status">Choose a mode to begin.</div>
+      <div id="engine-status" class="engine-status" role="status">Loading engine…</div>
+    </header>
+
+    <section id="generator-view" class="app-view">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <button id="generator-load-source" class="button" type="button">Load Source</button>
+          <button id="generator-load-mask" class="button" type="button">Load Mask</button>
+          <button id="generator-settings" class="button" type="button">Settings</button>
+          <button id="generator-export" class="button button-primary" type="button">Export</button>
+        </div>
+      </div>
+
+      <main class="workspace">
+        <section class="panel source-panel">
+          <header class="panel-header">
+            <span>Source</span>
+            <div class="panel-header-actions">
+              <span id="generator-source-info" class="panel-meta">Select a tile</span>
+              <button id="generator-source-reset" class="button panel-reset" type="button" title="Center view">Center</button>
+            </div>
+          </header>
+          <div class="canvas-shell">
+            <canvas id="generator-source" aria-label="Source image"></canvas>
+          </div>
+          <footer class="panel-footer">Click a tile · wheel to zoom · middle-drag to pan</footer>
+        </section>
+
+        <section class="panel output-panel">
+          <header class="panel-header">
+            <span>Output</span>
+            <div class="panel-header-actions">
+              <span id="generator-output-info" class="panel-meta">No output</span>
+              <button id="generator-output-reset" class="button panel-reset" type="button" title="Center view">Center</button>
+            </div>
+          </header>
+          <div class="canvas-shell">
+            <canvas id="generator-output" aria-label="Output sheet" title="Wheel to zoom · middle-drag to pan"></canvas>
+          </div>
+        </section>
+
+        <div class="right-bottom">
+          <section class="panel">
+            <header class="panel-header">
+              <span>Selected tile</span>
+              <span id="generator-variant-info" class="panel-meta">Select a variant cell in Output</span>
+            </header>
+            <div class="details-body">
+              <div class="variant-fields">
+                <div class="compact-field variant-field">
+                  <span>Variant shape</span>
+                  <button id="generator-variant-shape" class="button button-small shape-picker-button" type="button" aria-label="Variant shape" disabled>
+                    <span class="shape-button-preview" aria-hidden="true" hidden></span>
+                    <span class="shape-button-label">Choose shape</span>
+                  </button>
+                </div>
+                <label class="compact-field variant-field">
+                  <span>Variant name</span>
+                  <input id="generator-variant-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" disabled />
+                </label>
+              </div>
+              <div id="generator-variant-transform" class="mapping-line">R0 · Flip=false</div>
+              <div class="button-row">
+                <button id="generator-variant-rotate" class="button button-small" type="button" disabled>Rotate</button>
+                <button id="generator-variant-flip" class="button button-small" type="button" disabled>Flip</button>
+                <button id="generator-variant-clear" class="button button-small" type="button" disabled>Clear</button>
+              </div>
+            </div>
+          </section>
+          <section class="panel preview-panel">
+            <header class="panel-header">
+              <span>Dual-grid preview</span>
+              <div class="preview-controls">
+                <button id="generator-preview-variants-toggle" class="button button-small" type="button" aria-pressed="false">Variants</button>
+                <button id="generator-preview-grid-toggle" class="button button-small" type="button" aria-pressed="false">Grid</button>
+                <button id="generator-preview-reset" class="button button-small" type="button" title="Center view">Center</button>
+                <select id="generator-preview-shape" class="preview-shape" aria-label="Preview shape"></select>
+              </div>
+            </header>
+            <div class="canvas-shell">
+              <canvas id="generator-preview" aria-label="Dual-grid preview" title="Wheel to zoom · middle-drag to pan"></canvas>
+            </div>
+          </section>
+        </div>
+      </main>
+    </section>
+
+    <section id="importer-view" class="app-view" hidden>
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <button id="importer-load-source" class="button" type="button">Load Source</button>
+          <button id="importer-load-layout" class="button" type="button">Load Layout</button>
+          <button id="importer-settings" class="button" type="button">Settings</button>
+          <button id="importer-save-layout" class="button" type="button">Save Layout</button>
+          <button id="importer-export" class="button button-primary" type="button">Export PNG</button>
+        </div>
+      </div>
+
+      <main class="workspace">
+        <section class="panel source-panel">
+          <header class="panel-header">
+            <span>Source</span>
+            <div class="panel-header-actions">
+              <span id="importer-source-info" class="panel-meta">Load source and layout</span>
+              <button id="importer-source-reset" class="button panel-reset" type="button" title="Center view">Center</button>
+            </div>
+          </header>
+          <div class="canvas-shell">
+            <canvas id="importer-source" aria-label="Importer source image"></canvas>
+          </div>
+          <footer class="panel-footer">
+            <span>Left-click assigns a quadrant · right-click selects the region</span>
+            <div class="compact-fields">
+              <label class="compact-field">
+                <span>Region X</span>
+                <input id="importer-region-x" type="number" min="0" step="1" value="0" />
+              </label>
+              <label class="compact-field">
+                <span>Region Y</span>
+                <input id="importer-region-y" type="number" min="0" step="1" value="0" />
+              </label>
+              <button id="importer-grid-toggle" class="button button-small" type="button" aria-pressed="true">Grid</button>
+            </div>
+          </footer>
+        </section>
+
+        <section class="panel output-panel">
+          <header class="panel-header">
+            <span>Output</span>
+            <div class="output-controls">
+              <label class="compact-field">
+                <span>Mask</span>
+                <select id="importer-mask-mode" aria-label="Mask display">
+                  <option value="off">Off</option>
+                  <option value="above">Above</option>
+                  <option value="below">Below</option>
+                </select>
+              </label>
+              <span id="importer-output-info" class="panel-meta">No output</span>
+              <button id="importer-output-reset" class="button button-small" type="button" title="Center view">Center</button>
+            </div>
+          </header>
+          <div class="canvas-shell">
+            <canvas id="importer-output" data-cursor="default" aria-label="Output image" title="Wheel to zoom · middle-drag to pan"></canvas>
+          </div>
+          <footer class="panel-footer">
+            <span id="importer-variant-summary" class="panel-meta">0 variant rows</span>
+            <div class="compact-fields">
+              <button id="importer-add-variant-row" class="button button-small" type="button" disabled>Add Row</button>
+              <button id="importer-remove-variant-row" class="button button-small" type="button" disabled>Remove Row</button>
+            </div>
+          </footer>
+        </section>
+
+        <div class="right-bottom">
+          <section class="panel">
+            <header class="panel-header"><span>Selected tile</span></header>
+            <div class="details-body">
+              <div id="importer-variant-fields" class="variant-fields" hidden>
+                <div class="compact-field variant-field">
+                  <span>Variant shape</span>
+                  <button id="importer-variant-shape" class="button button-small shape-picker-button" type="button" aria-label="Variant shape" disabled>
+                    <span class="shape-button-preview" aria-hidden="true" hidden></span>
+                    <span class="shape-button-label">Choose shape</span>
+                  </button>
+                </div>
+                <label class="compact-field variant-field">
+                  <span>Variant name</span>
+                  <input id="importer-variant-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" disabled />
+                </label>
+              </div>
+              <div id="importer-quadrant-grid" class="quadrant-grid"></div>
+              <div id="importer-mapping" class="mapping-line">Unresolved</div>
+              <div class="button-row">
+                <button id="importer-rotate" class="button button-small" type="button">Rotate (R)</button>
+                <button id="importer-flip" class="button button-small" type="button">Flip (H)</button>
+                <button id="importer-clear" class="button button-small" type="button">Clear (Del)</button>
+                <button id="importer-unset-quadrant" class="button button-small" type="button">Unset</button>
+              </div>
+              <div class="button-row">
+                <button id="importer-clear-cell" class="button button-small" type="button">Clear Cell (X)</button>
+                <button id="importer-clear-all" class="button button-small" type="button">Clear All (Shift+X)</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel preview-panel">
+            <header class="panel-header">
+              <span>Dual-grid preview</span>
+              <div class="preview-controls">
+                <button id="importer-preview-variants-toggle" class="button button-small" type="button" aria-pressed="false">Variants</button>
+                <button id="importer-preview-grid-toggle" class="button button-small" type="button" aria-pressed="true">Grid</button>
+                <button id="importer-preview-reset" class="button button-small" type="button" title="Center view">Center</button>
+                <select id="importer-preview-shape" class="preview-shape" aria-label="Preview shape"></select>
+              </div>
+            </header>
+            <div class="canvas-shell">
+              <canvas id="importer-preview" aria-label="Importer dual-grid preview" title="Wheel to zoom · middle-drag to pan"></canvas>
+            </div>
+          </section>
+        </div>
+      </main>
+    </section>
+
+    <input id="generator-file-source" type="file" accept="image/png,image/jpeg,image/gif" hidden />
+    <input id="generator-file-mask" type="file" accept="image/png,image/jpeg,image/gif" hidden />
+    <input id="importer-file-source" type="file" accept="image/png" hidden />
+    <input id="importer-file-layout" type="file" accept="application/json,.json" hidden />
+
+    <dialog id="asset-dialog" class="dialog asset-dialog" aria-labelledby="asset-dialog-title">
+      <div class="dialog-body">
+        <h2 id="asset-dialog-title">Load asset</h2>
+        <p class="dialog-hint">Choose a bundled asset or open a file from your computer.</p>
+        <div id="asset-list" class="asset-list"></div>
+        <div class="dialog-actions">
+          <button class="button" type="button" data-close-dialog>Cancel</button>
+          <button id="asset-open-file" class="button button-primary" type="button">Open file…</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="generator-settings-dialog" class="dialog" aria-labelledby="generator-settings-title">
+      <form method="dialog" id="generator-settings-form">
+        <h2 id="generator-settings-title">Generator geometry</h2>
+        <div class="dialog-grid">
+          <label>Logical tile size <input name="tileSize" type="number" min="1" step="1" /></label>
+          <label>Source cell width <input name="cellWidth" type="number" min="1" step="1" /></label>
+          <label>Source cell height <input name="cellHeight" type="number" min="1" step="1" /></label>
+          <label>Origin X <input name="originX" type="number" min="0" step="1" /></label>
+          <label>Origin Y <input name="originY" type="number" min="0" step="1" /></label>
+        </div>
+        <p class="dialog-hint">Example: logical 16, cells 16×32 for tall walls.</p>
+        <p id="generator-settings-error" class="dialog-error"></p>
+        <div class="dialog-actions">
+          <button value="cancel" class="button" type="button" data-close-dialog>Cancel</button>
+          <button id="generator-settings-apply" class="button button-primary" type="button">Apply</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="generator-export-dialog" class="dialog" aria-labelledby="generator-export-title">
+      <form method="dialog" id="generator-export-form">
+        <h2 id="generator-export-title">Export material</h2>
+        <div class="dialog-grid">
+          <label>Output filename <input name="filename" type="text" autocomplete="off" spellcheck="false" required /></label>
+        </div>
+        <label class="dialog-checkbox">
+          <input name="sidecar" type="checkbox" />
+          Write the .autotile.json sidecar
+        </label>
+        <p class="dialog-hint">The sidecar uses the output name with an .autotile.json extension.</p>
+        <p id="generator-export-error" class="dialog-error"></p>
+        <div class="dialog-actions">
+          <button value="cancel" class="button" type="button" data-close-dialog>Cancel</button>
+          <button class="button button-primary" type="submit">Export</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="save-layout-dialog" class="dialog" aria-labelledby="save-layout-title">
+      <form method="dialog" id="save-layout-form">
+        <h2 id="save-layout-title">Save layout</h2>
+        <div class="dialog-grid">
+          <label>Filename <input name="filename" type="text" autocomplete="off" spellcheck="false" required /></label>
+        </div>
+        <p class="dialog-hint">Choose a location with the browser save picker where available. Other browsers download the JSON file.</p>
+        <p id="save-layout-error" class="dialog-error"></p>
+        <div class="dialog-actions">
+          <button value="cancel" class="button" type="button" data-close-dialog>Cancel</button>
+          <button class="button button-primary" type="submit">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="importer-export-dialog" class="dialog" aria-labelledby="importer-export-title">
+      <form method="dialog" id="importer-export-form">
+        <h2 id="importer-export-title">Export PNG</h2>
+        <div class="dialog-grid">
+          <label>Output filename <input name="filename" type="text" autocomplete="off" spellcheck="false" required /></label>
+        </div>
+        <label class="dialog-checkbox">
+          <input name="sidecar" type="checkbox" />
+          Write the .autotile.json sidecar
+        </label>
+        <p class="dialog-hint">The sidecar records the tile geometry and variant shape assignments.</p>
+        <p id="importer-export-error" class="dialog-error"></p>
+        <div class="dialog-actions">
+          <button value="cancel" class="button" type="button" data-close-dialog>Cancel</button>
+          <button class="button button-primary" type="submit">Export</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="importer-settings-dialog" class="dialog" aria-labelledby="importer-settings-title">
+      <form method="dialog" id="importer-settings-form">
+        <h2 id="importer-settings-title">Importer settings</h2>
+        <div class="dialog-grid">
+          <label>Layout name <input name="name" type="text" /></label>
+          <label>Logical tile size <input name="tileSize" type="number" min="2" step="1" /></label>
+          <label>Source cell width <input name="cellWidth" type="number" min="1" step="1" /></label>
+          <label>Source cell height <input name="cellHeight" type="number" min="1" step="1" /></label>
+          <label>Placeholder <input name="placeholder" type="text" maxlength="9" /></label>
+          <label>Mask opacity <input name="maskOpacity" type="number" min="0" max="100" step="1" /></label>
+        </div>
+        <p class="dialog-hint">Unresolved cells use the placeholder color. Mask opacity is 0–100%.</p>
+        <p id="importer-settings-error" class="dialog-error"></p>
+        <div class="dialog-actions">
+          <button value="cancel" class="button" type="button" data-close-dialog>Cancel</button>
+          <button id="importer-settings-apply" class="button button-primary" type="button">Apply</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="shape-picker-dialog" class="dialog shape-picker-dialog" aria-labelledby="shape-picker-title">
+      <div class="dialog-body">
+        <h2 id="shape-picker-title">Choose variant shape</h2>
+        <p class="dialog-hint">Select the canonical shape represented by this variant cell.</p>
+        <div id="shape-picker-grid" class="shape-picker-grid"></div>
+        <div class="dialog-actions">
+          <button class="button" type="button" data-close-dialog>Cancel</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>

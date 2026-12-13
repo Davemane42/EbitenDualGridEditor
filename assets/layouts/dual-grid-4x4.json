@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "name": "Dual grid / Godot 2x2 (4x4)",
+  "version": 1,
+  "name": "Dual grid (4x4)",
   "tileSize": 16,
   "cellWidth": 16,
   "cellHeight": 16,

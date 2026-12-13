@@ -1,0 +1,7 @@
+assets/data/
+web/wasm/autotile.wasm
+web/wasm/wasm_exec.js
+web/playwright-report/
+web/test-results/
+_site/
+web/assets/

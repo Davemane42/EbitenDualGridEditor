@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DualGrid Autotile Editor smoke test</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        background: #17171f;
+        color: #e5e5ed;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 18px;
+      }
+      #results {
+        margin: 0;
+        white-space: pre-wrap;
+      }
+      .pass {
+        color: #63c74d;
+      }
+      .fail {
+        color: #e43b44;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>DualGrid Autotile Editor smoke test</h1>
+    <pre id="results">Running…</pre>
+    <script type="module" src="./tests/smoke.js"></script>
+  </body>
+</html>

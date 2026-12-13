@@ -55,7 +55,8 @@ func Convert(source image.Image, layout Layout, options Options) (Result, error)
 		)
 	}
 
-	result.Image = image.NewNRGBA(image.Rect(0, 0, 4*geometry.cellWidth, 4*geometry.cellHeight))
+	outputRows := 4 + len(layout.VariantRows)
+	result.Image = image.NewNRGBA(image.Rect(0, 0, 4*geometry.cellWidth, outputRows*geometry.cellHeight))
 	unresolved := make(map[int]bool)
 	for slot := range 16 {
 		for segment := range geometry.segments {
@@ -74,13 +75,36 @@ func Convert(source image.Image, layout Layout, options Options) (Result, error)
 			}
 		}
 	}
-	for slot := range 16 {
-		if unresolved[slot] {
-			fillCell(result.Image, slot, geometry, options.Placeholder)
+	for rowIndex, row := range layout.VariantRows {
+		outputRow := 4 + rowIndex
+		for colIndex, variantCell := range row.Cells {
+			slot := outputRow*4 + colIndex
+			for segment, cell := range variantCell.Segments {
+				for quadrant, mapping := range cell.quadrants() {
+					if mapping == nil {
+						unresolved[slot] = true
+						continue
+					}
+					if mapping.Empty {
+						continue
+					}
+					if err := copyQuadrant(source, options, geometry, mapping, result.Image, slot, segment, quadrant); err != nil {
+						return Result{}, fmt.Errorf(
+							"variant row %d cell %d segment %d quadrant %d: %w",
+							rowIndex,
+							colIndex,
+							segment,
+							quadrant,
+							err,
+						)
+					}
+				}
+			}
 		}
 	}
-	for slot := range 16 {
+	for slot := range outputRows * 4 {
 		if unresolved[slot] {
+			fillCell(result.Image, slot, geometry, options.Placeholder)
 			result.Unresolved = append(result.Unresolved, slot)
 		}
 	}

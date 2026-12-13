@@ -1,133 +1,165 @@
-# Autotile Material Editor
+# DualGrid Autotile Editor
 
-Standalone Ebitengine editor for generating dual-grid materials from masks and converting external autotile layouts. The toolbar uses [ebitenui](https://github.com/ebitenui/ebitenui).
+A static browser editor and headless Go CLI for dual-grid materials.
 
-## Local development
+The browser app generates `4×N` sheets from a source tile and a `4×N` mask, and
+converts source artwork through version 1 quadrant layouts. The browser and CLI
+share the same pure Go `autotile` engine. The browser UI is plain HTML, CSS, and
+ES modules; the engine runs as WebAssembly in a Web Worker.
 
-The included `go.work` uses this module and the sibling `../EbitenDualGrid` checkout. Keep that directory layout for local builds. The module targets Go 1.27.
+There is no Node, Vite, TypeScript, bundler, or package manager in the normal
+build.
 
-```bash
-go run .
+## Quick start
+
+The repository requires Go 1.27. It is a standalone module; the sibling runtime
+library checkout is not required.
+
+```sh
+sh web/scripts/build-web.sh
+go run ./web/serve
 ```
 
-No arguments are required. The generator opens first. Choose **Load Atlas** and **Load Mask** to begin. **M** switches between Generator and Importer, and **Esc** leaves the current mode or cancels a dialog.
+Open <http://localhost:8080/>. Use `-addr` or `-dir` to override the server
+defaults.
 
-The window resizes freely. File pickers support scrolling, **Home** and **End**, and double-click to enter directories or open files. Paths are editable; press Enter to navigate. In path and export-filename fields, **Ctrl+C** copies the field text and **Ctrl+V** pastes over the selection or at the caret.
+Build the headless CLI:
 
-Optional flags:
+```sh
+go build -o autotile ./cmd/autotile
+```
 
-- `-atlas` — load a generator atlas PNG.
-- `-mask` — load a mask PNG; defaults to `assets/masks/basicMask.png`.
-- `-cell-width` and `-cell-height` — source-cell dimensions; both default to `16`.
-- `-import` — start in importer mode.
-- `-import-source` — load an importer source PNG at startup.
-- `-import-layout` — use a specific importer layout JSON instead of RPG Maker A2.
+## What is dual-grid?
 
-## Generator
+A dual-grid renderer places artwork on half-tile offsets. Each output cell looks
+at the four world cells around it, builds a four-bit mask, and chooses one of 16
+canonical shapes:
 
-The generator samples one selected atlas tile and applies every cell in the mask automatically. There is no Generate button: changing the atlas tile, mask, or geometry rebuilds the output.
+```mermaid
+flowchart LR
+    TL["Top-left world cell"] --> MASK["4-bit mask<br/>TL=8 · TR=4<br/>BL=2 · BR=1"]
+    TR["Top-right world cell"] --> MASK
+    BL["Bottom-left world cell"] --> MASK
+    BR["Bottom-right world cell"] --> MASK
+    MASK --> SHAPE["Canonical shape<br/>none, edges, corners, full"]
+    SHAPE --> CELL["Canonical source cell"]
+    CELL --> OUT["Composited output sprite"]
+```
 
-- **Load Atlas** — choose the source atlas and click one tile.
-- **Load Mask** — choose a 4×N mask with at least four rows.
-- **Settings (T)** — edit logical tile size, cell width/height, and origin. Tab moves between fields and Enter applies.
-- **Export (E)** — write PNG or lossless WebP plus an `.autotile.json` sidecar.
-- **Mouse wheel / middle-drag** — zoom and pan the atlas.
+The source sheet has one cell for each canonical shape. The engine's canonical
+4×4 source order is:
 
-The first four mask rows use canonical dual-grid shape order. Additional rows are preserved in their existing order for variants. The screen shows the selected atlas tile, mask, generated 4×N sheet, and dual-grid preview. Tall artwork extends upward from its bottom-center origin without clipping.
+| Source row | Column 0 | Column 1 | Column 2 | Column 3 |
+| --- | --- | --- | --- | --- |
+| 0 | `outer_bl` | `right_edge` | `inner_bl` | `bottom_edge` |
+| 1 | `diagonal_tl_br` | `inner_br` | `full` | `inner_tl` |
+| 2 | `outer_tr` | `top_edge` | `inner_tr` | `left_edge` |
+| 3 | `none` | `outer_br` | `diagonal_bl_tr` | `outer_tl` |
 
-## Export sidecar
+The shape table is implemented in `autotile/shape.go` and mirrored for the
+browser in `web/js/layout/model.js`. A Go test compares both tables.
 
-Generator export writes the finished 4×N spritesheet and a sibling `.autotile.json`. The sidecar points to the exported image, not the source atlas:
+The generator cuts a source tile into quadrants, rearranges them into the
+compositing order, applies the mask, and writes a `4×N` sheet. The first four
+rows are the canonical shapes. Extra mask rows are variants.
+
+## Variants and the 4×N sheet
+
+Extra mask rows or layout variant rows are alternatives for canonical shapes.
+Each extra cell declares a shape such as `outer_bl` or `full`; the runtime
+library treats every cell assigned to that shape as another candidate.
+
+```mermaid
+flowchart TD
+    SRC["Source tile or texture"] --> GEN["Generate or Convert"]
+    MASK["4×N mask<br/>or layout v1"] --> GEN
+    GEN --> CAN["Rows 0–3<br/>canonical shapes"]
+    GEN --> VAR["Rows 4+<br/>variant shapes"]
+    CAN --> SHEET["4×N PNG sheet"]
+    VAR --> SHEET
+    SHEET --> RUNTIME["Runtime material<br/>canonical + variant slots"]
+```
+
+The runtime library is `github.com/davemane42/EbitenDualGrid`; the editor keeps
+its formats compatible but does not import it. Its variant model
+uses `Shape`, `Col`, and `Row` entries. Names are editor-only labels; the runtime
+does not use them for selection. Selection among candidates is a deterministic
+world-position hash.
+
+Variant names are optional in both editor modes:
+
+- the importer saves names in layout v1 `variantRows[].name`;
+- both modes write names to optional sidecar `name` fields;
+- empty names are omitted.
+
+## Browser editor
+
+Open the built page and choose **Generator** or **Importer** in the header.
+
+### Generator
+
+- **Load Source** — choose a bundled material tile or open a PNG, JPEG, or GIF.
+- **Load Mask** — choose a bundled `4×N` mask or open one.
+- Click a source tile to select it.
+- **Settings** — edit logical tile size, source cell size, and origin.
+- **Export** — choose a filename and optionally write a sibling
+  `.autotile.json` sidecar.
+- Click an extra-row cell in **Output** to select a variant. The **Selected
+  tile** panel shows its source tile, transform, shape picker, and optional
+  **Variant name**. Click a source tile to assign a different source tile.
+- **Rotate**, **Flip**, and **Clear** edit the selected variant cell. Choosing a
+  shape updates the sidecar metadata; `none` entries are omitted.
+- The output, source, and dual-grid preview update automatically. Wheel zooms;
+  middle-drag pans; **Center** resets each view.
+- Preview **Grid** and **Variants** toggles control the overlay and candidate
+  mixing. The shape dropdown selects square perimeter, square block, round
+  perimeter, or circle.
+
+### Importer
+
+- **Load Source** — choose a bundled texture or open a PNG.
+- **Load Layout** — choose a bundled version 1 layout or open a JSON file.
+- **Settings** — edit layout name, tile size, cell size, placeholder, and mask
+  opacity.
+- **Save Layout** — save validated version 1 JSON with a browser save picker
+  where available, otherwise as a download.
+- **Export PNG** — download the converted `4×N` PNG and optionally a sidecar.
+- **Add Row** appends four `none` variant cells. Select a variant cell, choose
+  its shape, optionally enter a **Variant name**, and assign source quadrants.
+  **Remove Row** removes the selected variant row with confirmation when needed.
+- Left-click a source quadrant to map it to the selected output quadrant.
+  Right-click the source to move the region.
+- **Rotate**, **Flip**, **Clear**, and **Unset** edit the selected quadrant.
+  **Clear Cell** and **Clear All** ask for confirmation.
+- **Mask** in the Output header chooses Off, Above, or Below. The basic mask is
+  split into 4×4 sections; variant cells use their assigned shape's section.
+- The **Dual-grid preview** has **Grid** and **Variants** toggles and the same
+  four preview shapes as the generator.
+
+### Keyboard shortcuts
+
+| Key | Action |
+| --- | --- |
+| `M` | Switch Generator/Importer |
+| `T` | Open the current mode's settings |
+| `E` | Export the current mode's image |
+| `S` | Save the importer layout |
+| `R` / `H` | Rotate / horizontal flip the selected quadrant |
+| `Delete` / `Backspace` | Clear the selected quadrant |
+| `X` / `Shift+X` | Clear the cell / whole layout |
+| `Escape` | Leave the importer |
+
+## Layout, sidecar, and preset formats
+
+### Layout v1
+
+`tileSize` is the logical base tile size. `cellWidth` and `cellHeight` describe
+the source artwork cell. `columns` and `rows` describe the source region. Each
+cell is four quadrant mappings in TL, TR, BL, BR order:
 
 ```json
 {
   "version": 1,
-  "image": "generated_grass.webp",
-  "tileSize": 16,
-  "cellWidth": 16,
-  "cellHeight": 32,
-  "originX": 8,
-  "originY": 32,
-  "variants": []
-}
-```
-
-`image` contains only the exported filename. Cell geometry supports tall artwork. Rows after the first four are written as shape variants. PNG and WebP preserve sprite pixels.
-
-## Importer
-
-The importer edits source-to-output quadrant mappings directly. The toolbar order is **Load Source**, **Export**, **Load Layout**, **Save Layout**, and **Settings**, with **Editor (M)** beside the mode title.
-
-- **Load Source** — choose a PNG and reload the current layout from disk, discarding unsaved mapping edits. Tile and cell geometry are restored from the layout file.
-- **Right-click the atlas** — move the source region on the logical 1×1 base-tile grid, independently of source-cell height. The blue outline covers only mapped source quadrants and shrinks when mappings are cleared.
-- **Click an output cell** — highlight its corresponding source quadrant on the atlas.
-- **Click a selector quadrant** — choose which output quadrant to edit and locate on the atlas.
-- **Left-click the atlas** — assign a source quadrant on the half-tile grid to the selected output quadrant.
-- **R / H** — rotate or horizontally flip the selected quadrant.
-- **Right-click an output cell / Delete / Clear** — mark the selected quadrant as intentionally empty.
-- **X / Cell** — clear every quadrant in the selected cell, including all tall-cell segments.
-- **Shift+X / All** — clear every quadrant in the whole tilemap.
-- **Save Layout (S)** — open a destination JSON picker and save the version 3 layout only to the path you confirm. The confirmed path becomes the current layout path.
-- **Export PNG (E)** — write only the canonical 4×N PNG without a sidecar.
-
-Conversion and preview rebuild automatically after region and mapping changes. The output marks unresolved cells with the configurable placeholder, defaulting to opaque magenta. Loading a layout sets its display name to the JSON filename without the extension. Settings edit the layout name, logical tile size, source-cell dimensions, and placeholder color.
-
-### Tall cells
-
-Cell width must equal the logical tile size. Cell height must be a positive multiple of it. Each 16×16 segment has four quadrants, so a logical 16×16 tile with 16×32 artwork has eight editable quadrants and produces a 4×8 sheet.
-
-Layouts contain 16 cells per vertical segment. A 16×32 material therefore has 32 `Cell` objects: entries 0 and 1 are the top and bottom segments of output cell 0, entries 2 and 3 belong to cell 1, and so on. The selector expands from 2×2 to 2×4 or taller as needed.
-
-### Included layouts and format notes
-
-| Layout | Input |
-| --- | --- |
-| `rpg-maker-a2.json` | RPG Maker VX Ace, MV, and MZ A2 ground autotiles; also one 2×3 frame from an A1 sheet |
-| `dual-grid-4x4.json` | Canonical dual-grid and Godot 2×2 corner order |
-| `dual-grid-4x8.json` | Canonical 16×32 tall cells with two four-quadrant segments per shape |
-| `wang-16-row-major.json` | Sixteen corner masks in ascending row-major order |
-| `godot-blob-12x4.json` | The common 47-tile Godot 3×3-minimal template |
-| `gamemaker-blob-8x6.json` | GameMaker's 47-tile template order, with its reserved empty first cell |
-
-A 16-tile corner/Wang set matches the dual-grid model directly. A 47-tile blob set describes edge and diagonal neighbors, so its quarter pieces are selected to produce the 16 corner combinations. RPG Maker A2 stores quarter pieces in a compact 2×3 block. These are different formats, not just different tile orders. GameMaker's separate 16-tile edge format is not a corner/Wang set and is not included yet.
-
-Godot `.tres`, Tiled `.tsx`, and Unity RuleTile metadata can describe arbitrary atlas positions rather than one universal PNG order. This version imports their common image layouts, but does not parse those native metadata files. RPG Maker XP, A3/A4 wall composition, and the common 9-tile/13-tile generator templates remain follow-up formats.
-
-### Grass importer fixtures
-
-`assets/testdata` contains equivalent grass source sheets for manual and regression checks:
-
-| Source image | Layout to select |
-| --- | --- |
-| `grass_a2.png` | `rpg-maker-a2.json` |
-| `grass_dual_4x4.png` | `dual-grid-4x4.json` |
-| `grass_wang_16.png` | `wang-16-row-major.json` |
-| `grass_godot_47.png` | `godot-blob-12x4.json` |
-| `grass_gamemaker_47.png` | `gamemaker-blob-8x6.json` |
-
-Select the generic layout in `assets/layouts`. The A2 fixture is manually authored because A2's fixed inner/outer pieces cannot represent every dual-grid mask automatically. Each image converts according to its own artwork; `grass_dual_4x4.png` is also a byte-identical copy of `assets/textures/grass_flat.png`. For example:
-
-```bash
-go run . -import \
-  -import-source assets/testdata/grass_a2.png \
-  -import-layout assets/layouts/rpg-maker-a2.json
-```
-
-For the tall fixture:
-
-```bash
-go run . -cell-height 32 -import \
-  -import-source assets/textures/grass_tall.png \
-  -import-layout assets/layouts/dual-grid-4x8.json
-```
-
-### Direct quadrant layout JSON
-
-Every layout uses the same version 3 representation. `tileSize` is the logical base-tile size; `cellWidth` and `cellHeight` describe source-cell artwork. `columns` and `rows` define the selectable source region in cells. Each cell is an array of four quadrant mappings in TL, TR, BL, BR order.
-
-```json
-{
-  "version": 3,
   "name": "Example",
   "tileSize": 16,
   "cellWidth": 16,
@@ -145,15 +177,240 @@ Every layout uses the same version 3 representation. `tileSize` is the logical b
 }
 ```
 
-The example has one cell for brevity; a layout must contain 16 cells per vertical segment. Each quadrant supports:
+- `x`, `y` select a source quadrant relative to the region.
+- `{}` intentionally leaves the output quadrant transparent.
+- Omitted quadrants are unresolved and receive the placeholder color.
+- `flipped` flips horizontally before rotation.
+- `rotation` is `0`, `90`, `180`, or `270`.
+- `cellWidth` must equal `tileSize`.
+- `cellHeight` must be a positive multiple of `tileSize`.
 
-- `x`, `y` — source-quadrant coordinates relative to the selected region origin. Explicit zeroes select the origin quadrant.
-- `{}` — intentionally leave the output quadrant transparent.
-- `flipped` — flip the source quadrant horizontally before rotation, defaulting to `false`.
-- `rotation` — `0`, `90`, `180`, or `270`, defaulting to `0`.
+The optional `variantRows` field appends variant rows after the canonical four
+output rows. Each row has four cells; each cell has one canonical shape and one
+mapping per vertical segment:
 
-An omitted quadrant is unresolved and marks its output cell with the placeholder. Empty quadrants cannot also specify a source or transform. `cellWidth` must equal `tileSize`, and `cellHeight` must be a positive multiple of it. Loading a layout restores this geometry in Settings; applying Settings updates the same fields for the next save. On save, `columns` and `rows` are recalculated from the actual mapped quadrant coordinates and cell height rather than retained from a starter preset.
+```json
+{
+  "version": 1,
+  "variantRows": [
+    {
+      "name": "Moss",
+      "cells": [
+        {
+          "shape": "outer_bl",
+          "segments": [
+            [
+              {"x": 0, "y": 0},
+              {"x": 1, "y": 0},
+              {"x": 0, "y": 1},
+              {"x": 1, "y": 1}
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
 
-## Current scope
+The example shows one cell for brevity; every variant row must have four.
 
-The editor supports automatic 4×N mask generation, tall-wall conversion and previews, direct quadrant layout editing, PNG and lossless WebP export, and finished-sheet sidecars with variants. Native engine-metadata importers are separate follow-up work.
+### Sidecar v1
+
+Generator and importer exports can write a sibling `.autotile.json`. The sidecar
+points at the exported PNG, not the source image:
+
+```json
+{
+  "version": 1,
+  "image": "material.png",
+  "tileSize": 16,
+  "cellWidth": 16,
+  "cellHeight": 32,
+  "originX": 8,
+  "originY": 32,
+  "variants": [
+    {"name": "Moss", "shape": "outer_bl", "col": 0, "row": 4}
+  ]
+}
+```
+
+Variant entries are sorted by output row and column. Cells shaped `none` are
+omitted. `name` is optional and omitted when empty. Old readers that only
+understand `{shape, col, row}` still work.
+
+### Preset v4
+
+The Go engine also supports generator preset files (`PresetVersion = 4`). They
+store tile geometry, source cell geometry, origin, and the 16 source-slot tile
+indices. The browser editor does not currently expose preset save/load; the Go
+engine API provides it.
+
+## Headless CLI
+
+Output images are always PNG. The output path may omit its extension or end in
+`.png`.
+
+### Generate
+
+```sh
+./autotile generate \
+  --source source.png \
+  --tile 0 \
+  --mask mask.png \
+  --output material.png
+```
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--source PATH` | required | Source image |
+| `--tile N` | `0` | Row-major source tile index |
+| `--mask PATH` | required | `4×N` mask image |
+| `--output PATH` | required | Output PNG path |
+| `--cell-width N` | `16` | Source cell width |
+| `--cell-height N` | `16` | Source cell height |
+| `--tile-size N` | `16` | Logical tile size for sidecar geometry |
+| `--origin-x N` | `cell-width/2` | Sprite origin X |
+| `--origin-y N` | `cell-height` | Sprite origin Y |
+| `--no-sidecar` | off | Do not write a sidecar |
+| `--sidecar-path PATH` | `<output stem>.autotile.json` | Override sidecar path |
+| `--quiet` | off | Suppress the success summary |
+
+### Convert
+
+```sh
+./autotile convert \
+  --source source.png \
+  --layout layout.json \
+  --output dual.png
+```
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `--source PATH` | required | Source PNG |
+| `--layout PATH` | required | Version 1 layout JSON |
+| `--output PATH` | required | Output PNG path |
+| `--region X,Y` | `0,0` | Source region origin in logical tiles |
+| `--placeholder HEX` | `FF00FFFF` | Placeholder RRGGBB or RRGGBBAA |
+| `--quiet` | off | Suppress the success summary |
+
+Exit codes are `0` for success, `1` for runtime/input errors, and `2` for usage
+errors. The CLI never opens a window or requires a display.
+
+## Engine API
+
+```go
+layout, err := autotile.LoadLayout(path)
+layout, err = autotile.ParseLayout(data)
+data, err = autotile.EncodeLayout(layout)
+err = autotile.SaveLayout(path, layout)
+
+result, err := autotile.Convert(source, layout, autotile.Options{
+    Region:      image.Pt(1, 1),
+    Placeholder: color.NRGBA{R: 255, G: 0, B: 255, A: 255},
+})
+
+generated, err := autotile.Generate(source, tileIndex, mask, autotile.GenerateOptions{
+    CellWidth:  16,
+    CellHeight: 32,
+})
+
+err = autotile.WriteImage(path, generated.Image)
+sidecar, err := autotile.BuildSidecar(path, preset, generated.Image)
+// Or build from explicit variant assignments:
+sidecar, err = autotile.BuildSidecarFromVariants(path, preset, variants)
+err = autotile.WriteSidecar(sidecarPath, sidecar)
+```
+
+`autotile.Generate` uses a premultiplied-alpha path. Mask RGB multiplies
+premultiplied source RGB, and mask alpha multiplies source alpha. Do not replace
+it with straight-alpha multiplication; doing so changes colors when alpha is
+reduced.
+
+## Build and deployment
+
+```text
+Browser main thread
+  index.html, CSS, ES modules
+  Canvas 2D source/output/preview
+        │ postMessage
+Web Worker
+  wasm_exec.js
+  autotile.wasm
+        │
+  Go autotile engine
+
+autotile CLI
+  same Go engine
+```
+
+- `web/scripts/build-wasm.sh` compiles `cmd/autotile-wasm` and copies Go's
+  `wasm_exec.js`.
+- `web/scripts/build-assets.sh` copies bundled layouts, masks, material tiles,
+  and textures, then writes `web/assets/catalog.json`.
+- `web/scripts/build-web.sh` runs both.
+- The GitHub Pages workflow copies `index.html`, `icon.svg`, `icon.png`, `css`,
+  `js`, `wasm`, and `assets`; the local smoke-test page is not deployed.
+- All URLs are relative, so the app works from a project subpath.
+- Page views use [GoatCounter](https://dualgrideditor.goatcounter.com/help/start).
+  The static script is loaded by `web/index.html`.
+
+Generated `web/wasm/autotile.wasm`, `web/wasm/wasm_exec.js`, and `web/assets/`
+are ignored build artifacts.
+
+## Included assets
+
+Layout and texture pairs share basenames:
+
+| Layout | Source texture | Input order |
+| --- | --- | --- |
+| `rpg-maker-a2-2x3.json` | `rpg-maker-a2-2x3.png` | RPG Maker VX Ace/MV/MZ A2 ground autotiles; also one 2×3 frame from an A1 sheet |
+| `dual-grid-4x4.json` | `dual-grid-4x4.png` | Canonical dual-grid and Godot 2×2 corner order |
+| `wang-16-4x4.json` | `wang-16-4x4.png` | Sixteen corner masks in ascending row-major order |
+| `godot-47-12x4.json` | `godot-47-12x4.png` | Common 47-tile Godot 3×3-minimal template |
+| `gamemaker-47-8x6.json` | `gamemaker-47-8x6.png` | GameMaker's 47-tile order, including reserved empty cell |
+| `blob-47-8x6.json` | `blob-47-8x6.png` | 47 canonical masks in ascending row-major order plus an empty cell |
+
+All six pairs convert to the same canonical 64×64 sheet. `blob-47-8x6.png` is the
+ascending-mask variant; load it with `blob-47-8x6.json`, not the GameMaker
+layout.
+
+Godot `.tres`, Tiled `.tsx`, and Unity RuleTile metadata are not parsed. RPG Maker
+XP, A3/A4 wall composition, and 9/13-tile templates remain follow-up formats.
+
+## Verification
+
+```sh
+gofmt -w <changed Go files>
+go test ./...
+go vet ./...
+go build ./...
+go test -race ./autotile ./cmd/autotile
+GOOS=js GOARCH=wasm go build -o /tmp/autotile-wasm ./cmd/autotile-wasm
+sh web/scripts/build-web.sh
+```
+
+Browser checks:
+
+- Load a material source and mask; compare the exported PNG with the CLI.
+- Test variants, sidecars, region offsets, placeholders, rotate/flip/clear, save
+  and reload, and tall quadrant selection.
+- Load A2, ascending 47-blob, Godot, GameMaker, Wang, and dual-grid sources; all
+  six must export the same canonical sheet.
+- Importer: add/remove variant rows, assign names and shapes, fill quadrants,
+  save/reload, and compare the `4×N` PNG and sidecar with the CLI.
+- Compare browser and CLI PNGs byte-for-byte for the same inputs.
+- Open `http://localhost:8080/test.html` after serving `web/` to run the browser
+  smoke tests. The page and `web/tests/` are local-only.
+- Serve `web/` from a subpath to verify GitHub Pages-style relative URLs.
+
+## Current limitations
+
+- PNG is the only image output format.
+- Browser Save Layout uses a save picker where supported; other browsers
+  download JSON.
+- The browser caches layout bytes for source reload; it cannot re-read an
+  arbitrary path after the file input closes.
+- Native Godot, Tiled, and Unity metadata parsing is not implemented.
+- Interactive tall quadrant editing and preview are covered by browser checks
+  and engine tests; cross-browser file behavior is checked manually.
