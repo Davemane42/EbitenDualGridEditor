@@ -16,6 +16,9 @@ const generateUsage = `Usage: autotile generate [options]
 
 Generate a 4xN dual-grid sheet from one source tile and a 4xN mask.
 
+Insert / after a flag's leading dash(es), such as --/quiet, to syntax-check
+the flag and its value without applying it.
+
 Options:
   --source PATH         Source image (required)
   --tile N              Row-major source tile index (default 0)
@@ -54,18 +57,20 @@ func runGenerate(args []string, stdout io.Writer) error {
 	var opts generateFlags
 	fs := flag.NewFlagSet("generate", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	fs.StringVar(&opts.source, "source", "", "source image")
-	fs.IntVar(&opts.tile, "tile", 0, "row-major source tile index")
-	fs.StringVar(&opts.mask, "mask", "", "4xN mask image")
-	fs.StringVar(&opts.output, "output", "", "output PNG path")
-	fs.IntVar(&opts.cellWidth, "cell-width", 16, "source cell width")
-	fs.IntVar(&opts.cellHeight, "cell-height", 16, "source cell height")
-	fs.IntVar(&opts.tileSize, "tile-size", 16, "logical tile size")
-	fs.IntVar(&opts.originX, "origin-x", -1, "sprite origin X")
-	fs.IntVar(&opts.originY, "origin-y", -1, "sprite origin Y")
-	fs.BoolVar(&opts.noSidecar, "no-sidecar", false, "do not write a sidecar")
-	fs.StringVar(&opts.sidecarPath, "sidecar-path", "", "sidecar destination")
-	fs.BoolVar(&opts.quiet, "quiet", false, "suppress the success summary")
+	commentedHelpFlag(fs, "h")
+	commentedHelpFlag(fs, "help")
+	stringFlag(fs, &opts.source, "source", "", "source image")
+	intFlag(fs, &opts.tile, "tile", 0, "row-major source tile index")
+	stringFlag(fs, &opts.mask, "mask", "", "4xN mask image")
+	commentedOutput := stringFlag(fs, &opts.output, "output", "", "output PNG path")
+	intFlag(fs, &opts.cellWidth, "cell-width", 16, "source cell width")
+	intFlag(fs, &opts.cellHeight, "cell-height", 16, "source cell height")
+	intFlag(fs, &opts.tileSize, "tile-size", 16, "logical tile size")
+	intFlag(fs, &opts.originX, "origin-x", -1, "sprite origin X")
+	intFlag(fs, &opts.originY, "origin-y", -1, "sprite origin Y")
+	boolFlag(fs, &opts.noSidecar, "no-sidecar", false, "do not write a sidecar")
+	stringFlag(fs, &opts.sidecarPath, "sidecar-path", "", "sidecar destination")
+	boolFlag(fs, &opts.quiet, "quiet", false, "suppress the success summary")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			fmt.Fprint(stdout, generateUsage)
@@ -75,6 +80,9 @@ func runGenerate(args []string, stdout io.Writer) error {
 	}
 	if fs.NArg() != 0 {
 		return usagef("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	if err := validatePNGOutput(*commentedOutput); err != nil {
+		return err
 	}
 	if strings.TrimSpace(opts.source) == "" {
 		return usagef("--source is required")

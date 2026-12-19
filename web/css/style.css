@@ -13,7 +13,7 @@
   --accent: #ff0044;
   --accent-soft: rgba(255, 0, 68, 0.3);
   --danger: #e43b44;
-  --ok: #63c74d;
+  --workspace-gap: 10px;
   font-family:
     ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
     sans-serif;
@@ -117,22 +117,6 @@ button {
   background: var(--bg-raised);
   color: var(--text);
   box-shadow: inset 0 0 0 1px var(--border);
-}
-
-.engine-status {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.engine-status.is-error,
-.status-bar.is-error {
-  color: var(--danger);
-}
-
-.engine-status.is-ready {
-  color: var(--ok);
 }
 
 .app-view {
@@ -243,20 +227,14 @@ button {
   font-size: 12px;
 }
 
-.preview-controls,
-.output-controls {
-  justify-content: flex-end;
-  flex-wrap: wrap;
-}
-
 .workspace {
   display: grid;
   flex: 1;
   min-height: 0;
-  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1.12fr) minmax(0, 0.88fr);
-  gap: 10px;
-  padding: 10px;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 3fr) minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: var(--workspace-gap);
+  padding: var(--workspace-gap);
 }
 
 .source-panel {
@@ -268,13 +246,14 @@ button {
   grid-row: 1;
 }
 
-.right-bottom {
-  display: grid;
-  grid-column: 2;
+.selected-panel {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.preview-panel {
+  grid-column: 2 / span 2;
   grid-row: 2;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 10px;
-  min-height: 0;
 }
 
 .panel {
@@ -321,13 +300,59 @@ button {
   white-space: nowrap;
 }
 
-.panel-header-actions,
-.preview-controls,
-.output-controls {
+.panel-controls {
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
+}
+
+.preview-controls,
+.output-controls {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.importer-source-header {
+  flex-wrap: nowrap;
+  gap: 10px;
+}
+
+.importer-source-header > span:first-child {
+  flex: 0 0 auto;
+}
+
+.source-region-controls {
+  flex: 1;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+}
+
+.source-region-controls .compact-field {
+  gap: 4px;
+}
+
+.source-region-controls .compact-field input,
+.source-region-controls .button {
+  height: 28px;
+  padding: 4px 6px;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.source-region-controls .compact-field input {
+  width: 40px;
+  min-width: 40px;
+  appearance: textfield;
+}
+
+.source-region-controls .compact-field input::-webkit-inner-spin-button,
+.source-region-controls .compact-field input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
 }
 
 .panel-reset {
@@ -456,6 +481,8 @@ button {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: contain;
 }
 
 .canvas-shell canvas {
@@ -481,6 +508,14 @@ button {
   cursor: default;
   image-rendering: crisp-edges;
   image-rendering: pixelated;
+}
+
+.preview-grid-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .details-body {
@@ -559,6 +594,10 @@ button {
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.status-bar.is-error {
+  color: var(--danger);
 }
 
 .status-bar.is-busy {
@@ -649,13 +688,13 @@ button {
   }
 
   .workspace {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(280px, 1.2fr) minmax(220px, 0.8fr) minmax(220px, 0.8fr);
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+    grid-template-rows: minmax(280px, 1.2fr) minmax(280px, auto) minmax(220px, 0.8fr);
     overflow: auto;
   }
 
   .source-panel {
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 1;
   }
 
@@ -664,13 +703,18 @@ button {
     grid-row: 2;
   }
 
-  .right-bottom {
-    grid-column: 1;
+  .selected-panel {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .preview-panel {
+    grid-column: 1 / -1;
     grid-row: 3;
   }
 
   .app-header {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     gap: 4px 8px;
   }
 
@@ -679,34 +723,119 @@ button {
     gap: 8px;
   }
 
-  .engine-status {
+  .status-bar {
     grid-column: 2;
     grid-row: 1;
     width: auto;
-    margin-left: 0;
+    padding: 2px 0 4px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    text-align: left;
+    text-overflow: clip;
+    scrollbar-width: none;
   }
 
-  .status-bar {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    width: 100%;
-    padding: 2px 0 4px;
+  .status-bar::-webkit-scrollbar {
+    display: none;
   }
 }
 
 @media (max-width: 680px) {
+  .app-header {
+    min-height: 0;
+    padding: 4px 10px;
+    gap: 4px 8px;
+  }
+
+  .header-leading {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .brand span {
+    display: none;
+  }
+
+  .brand-mark {
+    width: 20px;
+    height: 20px;
+  }
+
+  .mode-nav {
+    gap: 2px;
+    padding: 2px;
+  }
+
+  .mode-button {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+
+  .status-bar {
+    padding: 1px 0 2px;
+    font-size: 11px;
+    line-height: 16px;
+  }
+
   .toolbar {
     align-items: flex-start;
     flex-direction: column;
+    gap: 8px;
+    padding: 8px 10px;
   }
 
-  .right-bottom {
+  .toolbar-group {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px;
+    width: 100%;
+  }
+
+  .toolbar-group .button {
+    padding: 5px 2px;
+    font-size: clamp(9px, 2.8vw, 12px);
+  }
+
+  .workspace {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(280px, 1.2fr) minmax(280px, auto) minmax(320px, auto) minmax(220px, 0.8fr);
+  }
+
+  .output-panel {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .selected-panel {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .preview-panel {
+    grid-column: 1;
+    grid-row: 4;
   }
 
   .dialog-grid label {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
+  }
+}
+
+@media (max-width: 380px) {
+  .importer-source-header {
+    gap: 6px;
+  }
+
+  .source-region-controls {
+    gap: 4px;
+  }
+
+  .source-region-controls .compact-field input {
+    width: 34px;
+    min-width: 34px;
+    padding-inline: 3px;
   }
 }
 

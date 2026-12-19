@@ -28,7 +28,6 @@
         </nav>
       </div>
       <div id="status" class="status-bar" role="status">Choose a mode to begin.</div>
-      <div id="engine-status" class="engine-status" role="status">Loading engine…</div>
     </header>
 
     <section id="generator-view" class="app-view">
@@ -45,7 +44,7 @@
         <section class="panel source-panel">
           <header class="panel-header">
             <span>Source</span>
-            <div class="panel-header-actions">
+            <div class="panel-controls">
               <span id="generator-source-info" class="panel-meta">Select a tile</span>
               <button id="generator-source-reset" class="button panel-reset" type="button" title="Center view">Center</button>
             </div>
@@ -53,65 +52,62 @@
           <div class="canvas-shell">
             <canvas id="generator-source" aria-label="Source image"></canvas>
           </div>
-          <footer class="panel-footer">Click a tile · wheel to zoom · middle-drag to pan</footer>
         </section>
 
         <section class="panel output-panel">
           <header class="panel-header">
             <span>Output</span>
-            <div class="panel-header-actions">
+            <div class="panel-controls">
               <span id="generator-output-info" class="panel-meta">No output</span>
               <button id="generator-output-reset" class="button panel-reset" type="button" title="Center view">Center</button>
             </div>
           </header>
           <div class="canvas-shell">
-            <canvas id="generator-output" aria-label="Output sheet" title="Wheel to zoom · middle-drag to pan"></canvas>
+            <canvas id="generator-output" aria-label="Output sheet" title="Wheel or pinch to zoom · middle-drag or touch-drag to pan"></canvas>
           </div>
         </section>
 
-        <div class="right-bottom">
-          <section class="panel">
-            <header class="panel-header">
-              <span>Selected tile</span>
-              <span id="generator-variant-info" class="panel-meta">Select a variant cell in Output</span>
-            </header>
-            <div class="details-body">
-              <div class="variant-fields">
-                <div class="compact-field variant-field">
-                  <span>Variant shape</span>
-                  <button id="generator-variant-shape" class="button button-small shape-picker-button" type="button" aria-label="Variant shape" disabled>
-                    <span class="shape-button-preview" aria-hidden="true" hidden></span>
-                    <span class="shape-button-label">Choose shape</span>
-                  </button>
-                </div>
-                <label class="compact-field variant-field">
-                  <span>Variant name</span>
-                  <input id="generator-variant-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" disabled />
-                </label>
+        <section class="panel selected-panel">
+          <header class="panel-header">
+            <span>Selected tile</span>
+            <span id="generator-variant-info" class="panel-meta">Select a variant cell in Output</span>
+          </header>
+          <div class="details-body">
+            <div class="variant-fields">
+              <div class="compact-field variant-field">
+                <span>Variant shape</span>
+                <button id="generator-variant-shape" class="button button-small shape-picker-button" type="button" aria-label="Variant shape" disabled>
+                  <span class="shape-button-preview" aria-hidden="true" hidden></span>
+                  <span class="shape-button-label">Choose shape</span>
+                </button>
               </div>
-              <div id="generator-variant-transform" class="mapping-line">R0 · Flip=false</div>
-              <div class="button-row">
-                <button id="generator-variant-rotate" class="button button-small" type="button" disabled>Rotate</button>
-                <button id="generator-variant-flip" class="button button-small" type="button" disabled>Flip</button>
-                <button id="generator-variant-clear" class="button button-small" type="button" disabled>Clear</button>
-              </div>
+              <label class="compact-field variant-field">
+                <span>Variant name</span>
+                <input id="generator-variant-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" disabled />
+              </label>
             </div>
-          </section>
-          <section class="panel preview-panel">
-            <header class="panel-header">
-              <span>Dual-grid preview</span>
-              <div class="preview-controls">
-                <button id="generator-preview-variants-toggle" class="button button-small" type="button" aria-pressed="false">Variants</button>
-                <button id="generator-preview-grid-toggle" class="button button-small" type="button" aria-pressed="false">Grid</button>
-                <button id="generator-preview-reset" class="button button-small" type="button" title="Center view">Center</button>
-                <select id="generator-preview-shape" class="preview-shape" aria-label="Preview shape"></select>
-              </div>
-            </header>
-            <div class="canvas-shell">
-              <canvas id="generator-preview" aria-label="Dual-grid preview" title="Wheel to zoom · middle-drag to pan"></canvas>
+            <div id="generator-variant-transform" class="mapping-line">R0 · Flip=false</div>
+            <div class="button-row">
+              <button id="generator-variant-rotate" class="button button-small" type="button" disabled>Rotate</button>
+              <button id="generator-variant-flip" class="button button-small" type="button" disabled>Flip</button>
+              <button id="generator-variant-clear" class="button button-small" type="button" disabled>Clear</button>
             </div>
-          </section>
-        </div>
+          </div>
+        </section>
+        <section class="panel preview-panel">
+          <header class="panel-header">
+            <span>Dual-grid preview</span>
+            <div class="panel-controls preview-controls">
+              <button id="generator-preview-variants-toggle" class="button button-small" type="button" aria-pressed="false">Variants</button>
+              <button id="generator-preview-grid-toggle" class="button button-small" type="button" aria-pressed="false">Grid</button>
+              <button id="generator-preview-reset" class="button button-small" type="button" title="Center view">Center</button>
+              <select id="generator-preview-shape" class="preview-shape" aria-label="Preview shape"></select>
+            </div>
+          </header>
+          <div class="canvas-shell">
+            <canvas id="generator-preview" aria-label="Dual-grid preview" title="Wheel or pinch to zoom · middle-drag or touch-drag to pan"></canvas>
+          </div>
+        </section>
       </main>
     </section>
 
@@ -128,36 +124,30 @@
 
       <main class="workspace">
         <section class="panel source-panel">
-          <header class="panel-header">
+          <header class="panel-header importer-source-header">
             <span>Source</span>
-            <div class="panel-header-actions">
-              <span id="importer-source-info" class="panel-meta">Load source and layout</span>
-              <button id="importer-source-reset" class="button panel-reset" type="button" title="Center view">Center</button>
+            <div class="panel-controls source-region-controls">
+              <label class="compact-field">
+                <span>X</span>
+                <input id="importer-region-x" type="number" min="0" step="1" value="0" aria-label="Region X" />
+              </label>
+              <label class="compact-field">
+                <span>Y</span>
+                <input id="importer-region-y" type="number" min="0" step="1" value="0" aria-label="Region Y" />
+              </label>
+              <button id="importer-grid-toggle" class="button button-small" type="button" aria-pressed="true">Grid</button>
+              <button id="importer-source-reset" class="button button-small" type="button" title="Center view">Center</button>
             </div>
           </header>
           <div class="canvas-shell">
-            <canvas id="importer-source" aria-label="Importer source image"></canvas>
+            <canvas id="importer-source" aria-label="Importer source image with layout region origin marker"></canvas>
           </div>
-          <footer class="panel-footer">
-            <span>Left-click assigns a quadrant · right-click selects the region</span>
-            <div class="compact-fields">
-              <label class="compact-field">
-                <span>Region X</span>
-                <input id="importer-region-x" type="number" min="0" step="1" value="0" />
-              </label>
-              <label class="compact-field">
-                <span>Region Y</span>
-                <input id="importer-region-y" type="number" min="0" step="1" value="0" />
-              </label>
-              <button id="importer-grid-toggle" class="button button-small" type="button" aria-pressed="true">Grid</button>
-            </div>
-          </footer>
         </section>
 
         <section class="panel output-panel">
           <header class="panel-header">
             <span>Output</span>
-            <div class="output-controls">
+            <div class="panel-controls output-controls">
               <label class="compact-field">
                 <span>Mask</span>
                 <select id="importer-mask-mode" aria-label="Mask display">
@@ -171,7 +161,7 @@
             </div>
           </header>
           <div class="canvas-shell">
-            <canvas id="importer-output" data-cursor="default" aria-label="Output image" title="Wheel to zoom · middle-drag to pan"></canvas>
+            <canvas id="importer-output" data-cursor="default" aria-label="Output image" title="Wheel or pinch to zoom · middle-drag or touch-drag to pan"></canvas>
           </div>
           <footer class="panel-footer">
             <span id="importer-variant-summary" class="panel-meta">0 variant rows</span>
@@ -182,53 +172,51 @@
           </footer>
         </section>
 
-        <div class="right-bottom">
-          <section class="panel">
-            <header class="panel-header"><span>Selected tile</span></header>
-            <div class="details-body">
-              <div id="importer-variant-fields" class="variant-fields" hidden>
-                <div class="compact-field variant-field">
-                  <span>Variant shape</span>
-                  <button id="importer-variant-shape" class="button button-small shape-picker-button" type="button" aria-label="Variant shape" disabled>
-                    <span class="shape-button-preview" aria-hidden="true" hidden></span>
-                    <span class="shape-button-label">Choose shape</span>
-                  </button>
-                </div>
-                <label class="compact-field variant-field">
-                  <span>Variant name</span>
-                  <input id="importer-variant-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" disabled />
-                </label>
+        <section class="panel selected-panel">
+          <header class="panel-header"><span>Selected tile</span></header>
+          <div class="details-body">
+            <div id="importer-variant-fields" class="variant-fields" hidden>
+              <div class="compact-field variant-field">
+                <span>Variant shape</span>
+                <button id="importer-variant-shape" class="button button-small shape-picker-button" type="button" aria-label="Variant shape" disabled>
+                  <span class="shape-button-preview" aria-hidden="true" hidden></span>
+                  <span class="shape-button-label">Choose shape</span>
+                </button>
               </div>
-              <div id="importer-quadrant-grid" class="quadrant-grid"></div>
-              <div id="importer-mapping" class="mapping-line">Unresolved</div>
-              <div class="button-row">
-                <button id="importer-rotate" class="button button-small" type="button">Rotate (R)</button>
-                <button id="importer-flip" class="button button-small" type="button">Flip (H)</button>
-                <button id="importer-clear" class="button button-small" type="button">Clear (Del)</button>
-                <button id="importer-unset-quadrant" class="button button-small" type="button">Unset</button>
-              </div>
-              <div class="button-row">
-                <button id="importer-clear-cell" class="button button-small" type="button">Clear Cell (X)</button>
-                <button id="importer-clear-all" class="button button-small" type="button">Clear All (Shift+X)</button>
-              </div>
+              <label class="compact-field variant-field">
+                <span>Variant name</span>
+                <input id="importer-variant-name" type="text" maxlength="40" autocomplete="off" spellcheck="false" disabled />
+              </label>
             </div>
-          </section>
+            <div id="importer-quadrant-grid" class="quadrant-grid"></div>
+            <div id="importer-mapping" class="mapping-line">Unresolved</div>
+            <div class="button-row">
+              <button id="importer-rotate" class="button button-small" type="button">Rotate (R)</button>
+              <button id="importer-flip" class="button button-small" type="button">Flip (H)</button>
+              <button id="importer-clear" class="button button-small" type="button">Clear (Del)</button>
+              <button id="importer-unset-quadrant" class="button button-small" type="button">Unset</button>
+            </div>
+            <div class="button-row">
+              <button id="importer-clear-cell" class="button button-small" type="button">Clear Cell (X)</button>
+              <button id="importer-clear-all" class="button button-small" type="button">Clear All (Shift+X)</button>
+            </div>
+          </div>
+        </section>
 
-          <section class="panel preview-panel">
-            <header class="panel-header">
-              <span>Dual-grid preview</span>
-              <div class="preview-controls">
-                <button id="importer-preview-variants-toggle" class="button button-small" type="button" aria-pressed="false">Variants</button>
-                <button id="importer-preview-grid-toggle" class="button button-small" type="button" aria-pressed="true">Grid</button>
-                <button id="importer-preview-reset" class="button button-small" type="button" title="Center view">Center</button>
-                <select id="importer-preview-shape" class="preview-shape" aria-label="Preview shape"></select>
-              </div>
-            </header>
-            <div class="canvas-shell">
-              <canvas id="importer-preview" aria-label="Importer dual-grid preview" title="Wheel to zoom · middle-drag to pan"></canvas>
+        <section class="panel preview-panel">
+          <header class="panel-header">
+            <span>Dual-grid preview</span>
+            <div class="panel-controls preview-controls">
+              <button id="importer-preview-variants-toggle" class="button button-small" type="button" aria-pressed="false">Variants</button>
+              <button id="importer-preview-grid-toggle" class="button button-small" type="button" aria-pressed="true">Grid</button>
+              <button id="importer-preview-reset" class="button button-small" type="button" title="Center view">Center</button>
+              <select id="importer-preview-shape" class="preview-shape" aria-label="Preview shape"></select>
             </div>
-          </section>
-        </div>
+          </header>
+          <div class="canvas-shell">
+            <canvas id="importer-preview" aria-label="Importer dual-grid preview" title="Wheel or pinch to zoom · middle-drag or touch-drag to pan"></canvas>
+          </div>
+        </section>
       </main>
     </section>
 

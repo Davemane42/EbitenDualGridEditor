@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -27,6 +28,27 @@ func (e *usageError) Error() string {
 
 func usagef(format string, args ...any) error {
 	return &usageError{message: fmt.Sprintf(format, args...)}
+}
+
+func stringFlag(fs *flag.FlagSet, target *string, name, value, usage string) *string {
+	fs.StringVar(target, name, value, usage)
+	commented := new(string)
+	fs.StringVar(commented, "/"+name, value, usage)
+	return commented
+}
+
+func intFlag(fs *flag.FlagSet, target *int, name string, value int, usage string) {
+	fs.IntVar(target, name, value, usage)
+	fs.IntVar(new(int), "/"+name, value, usage)
+}
+
+func boolFlag(fs *flag.FlagSet, target *bool, name string, value bool, usage string) {
+	fs.BoolVar(target, name, value, usage)
+	fs.BoolVar(new(bool), "/"+name, value, usage)
+}
+
+func commentedHelpFlag(fs *flag.FlagSet, name string) {
+	fs.BoolVar(new(bool), "/"+name, false, "show help")
 }
 
 func run(args []string, stdout, stderr io.Writer) int {

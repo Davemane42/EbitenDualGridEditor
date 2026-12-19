@@ -36,6 +36,113 @@ func TestRunRoot(t *testing.T) {
 	}
 }
 
+func TestCommentedHelp(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "generate single dash", args: []string{"generate", "-/help"}},
+		{name: "generate double dash", args: []string{"generate", "--/help"}},
+		{name: "convert", args: []string{"convert", "-/help"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, stdout, stderr := runCLI(tt.args...)
+			if code != 2 || stdout != "" || !strings.Contains(stderr, "--source is required") {
+				t.Fatalf("exit = %d, stdout %q, stderr %q", code, stdout, stderr)
+			}
+		})
+	}
+}
+
+func TestCommentedFlagErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "unknown flag", args: []string{"generate", "--/unknown"}, want: "flag provided but not defined: -/unknown"},
+		{name: "invalid integer", args: []string{"generate", "--/tile", "invalid"}, want: "invalid value \"invalid\" for flag -/tile"},
+		{name: "missing value", args: []string{"generate", "--/source"}, want: "flag needs an argument: -/source"},
+		{name: "invalid boolean", args: []string{"generate", "--/quiet=invalid"}, want: "invalid boolean value \"invalid\" for -/quiet"},
+		{name: "invalid help boolean", args: []string{"generate", "-/help=invalid"}, want: "invalid boolean value \"invalid\" for -/help"},
+		{name: "invalid output extension", args: []string{"generate", "--/output", "ignored.webp"}, want: "output must be .png"},
+		{name: "invalid region", args: []string{"convert", "--/region", "invalid"}, want: "--/region must be X,Y"},
+		{name: "invalid placeholder", args: []string{"convert", "--/placeholder", "invalid"}, want: "--/placeholder"},
+		{name: "required flags remain required", args: []string{"generate", "--/source", "source.png", "--/mask", "mask.png", "--/output", "output.png"}, want: "--source is required"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, stdout, stderr := runCLI(tt.args...)
+			if code != 2 || stdout != "" || !strings.Contains(stderr, tt.want) {
+				t.Fatalf("exit = %d, stdout %q, stderr %q; want code 2 and stderr containing %q", code, stdout, stderr, tt.want)
+			}
+		})
+	}
+}
+
+func TestGenerateCommentedFlags(t *testing.T) {
+	directory := t.TempDir()
+	output := filepath.Join(directory, "material.png")
+	code, stdout, stderr := runCLI(
+		"generate",
+		"--source", "../../assets/material/materials.png",
+		"--mask", "../../assets/masks/basic-mask.png",
+		"--output", output,
+		"--/source", "../../missing.png",
+		"--/mask", "../../missing.png",
+		"--/tile", "100",
+		"--/output", filepath.Join(directory, "ignored.png"),
+		"--/cell-width", "8",
+		"-/no-sidecar",
+		"--/quiet",
+	)
+	if code != 0 || stderr != "" {
+		t.Fatalf("exit = %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if !strings.Contains(stdout, "generated 64x64") || !strings.Contains(stdout, "wrote sidecar") {
+		t.Fatalf("stdout = %q", stdout)
+	}
+	if got := hashPNGFile(t, output); got != "aa099c39c19aa7d03195d9c9e7dcb130a3705b1f7148a3a7f087859c553c651d" {
+		t.Fatalf("pixels = %s", got)
+	}
+	if _, err := os.Stat(filepath.Join(directory, "material.autotile.json")); err != nil {
+		t.Fatalf("active sidecar: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(directory, "ignored.png")); !os.IsNotExist(err) {
+		t.Fatalf("commented output exists or stat failed: %v", err)
+	}
+}
+
+func TestConvertCommentedFlags(t *testing.T) {
+	directory := t.TempDir()
+	output := filepath.Join(directory, "dual.png")
+	code, stdout, stderr := runCLI(
+		"convert",
+		"--source", "../../assets/textures/rpg-maker-a2-2x3.png",
+		"--layout", "../../assets/layouts/rpg-maker-a2-2x3.json",
+		"--output", output,
+		"--/source", "../../missing.png",
+		"--/layout", "../../missing.json",
+		"--/output", filepath.Join(directory, "ignored.png"),
+		"--/region", "1,1",
+		"--/placeholder", "11223344",
+		"--/quiet",
+	)
+	if code != 0 || stderr != "" {
+		t.Fatalf("exit = %d, stdout %q, stderr %q", code, stdout, stderr)
+	}
+	if !strings.Contains(stdout, "converted RPG Maker A2") {
+		t.Fatalf("stdout = %q", stdout)
+	}
+	if got := hashPNGFile(t, output); got != "ef9975a576d277fcf5b76c3038800aca1469f7735bce33d26d45ecafecdfb86e" {
+		t.Fatalf("pixels = %s", got)
+	}
+	if _, err := os.Stat(filepath.Join(directory, "ignored.png")); !os.IsNotExist(err) {
+		t.Fatalf("commented output exists or stat failed: %v", err)
+	}
+}
+
 func TestGenerateBasic(t *testing.T) {
 	directory := t.TempDir()
 	output := filepath.Join(directory, "nested", "material.png")

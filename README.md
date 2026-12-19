@@ -94,7 +94,10 @@ Variant names are optional in both editor modes:
 
 ## Browser editor
 
-Open the built page and choose **Generator** or **Importer** in the header.
+Open the built page and choose **Generator** or **Importer** in the header. Both
+modes place Selected tile beside Output with Preview below. On narrow screens,
+toolbars keep equal-width buttons and the panels reflow into one column at the
+compact mobile breakpoint.
 
 ### Generator
 
@@ -109,8 +112,8 @@ Open the built page and choose **Generator** or **Importer** in the header.
   **Variant name**. Click a source tile to assign a different source tile.
 - **Rotate**, **Flip**, and **Clear** edit the selected variant cell. Choosing a
   shape updates the sidecar metadata; `none` entries are omitted.
-- The output, source, and dual-grid preview update automatically. Wheel zooms;
-  middle-drag pans; **Center** resets each view.
+- The output, source, and dual-grid preview update automatically. Use the wheel
+  or pinch to zoom; middle-drag or touch-drag to pan; **Center** resets each view.
 - Preview **Grid** and **Variants** toggles control the overlay and candidate
   mixing. The shape dropdown selects square perimeter, square block, round
   perimeter, or circle.
@@ -128,7 +131,9 @@ Open the built page and choose **Generator** or **Importer** in the header.
   its shape, optionally enter a **Variant name**, and assign source quadrants.
   **Remove Row** removes the selected variant row with confirmation when needed.
 - Left-click a source quadrant to map it to the selected output quadrant.
-  Right-click the source to move the region.
+  Right-click the source to move the region, or edit **X** and **Y** in the
+  Source header. Its **Grid** toggle controls the source grid layers. A yellow
+  crosshair marks the active region origin independently of the grid toggle.
 - **Rotate**, **Flip**, **Clear**, and **Unset** edit the selected quadrant.
   **Clear Cell** and **Clear All** ask for confirmation.
 - **Mask** in the Output header chooses Off, Above, or Below. The basic mask is
@@ -250,6 +255,10 @@ engine API provides it.
 
 Output images are always PNG. The output path may omit its extension or end in
 `.png`.
+
+Insert `/` after a flag's leading dash(es) to comment it out, as in `-/help` or
+`--/quiet`. Commented flags and their values are parsed and syntax-checked but
+do not affect execution. Required options must still be supplied as active flags.
 
 ### Generate
 

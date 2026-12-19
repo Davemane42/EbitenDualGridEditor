@@ -2,7 +2,8 @@ import {
   ImageView,
   attachCssPanZoom,
   attachPanZoom,
-  drawGridLines,
+  drawImageGrid,
+  drawOriginMarker,
 } from "./canvas/imageView.js";
 import { createPreview, groupVariants } from "./canvas/preview.js";
 import {
@@ -56,7 +57,6 @@ export function createImporter(client, status) {
     previewShape: byId("importer-preview-shape"),
     quadrantGrid: byId("importer-quadrant-grid"),
     mappingLine: byId("importer-mapping"),
-    sourceInfo: byId("importer-source-info"),
     sourceReset: byId("importer-source-reset"),
     outputInfo: byId("importer-output-info"),
     outputReset: byId("importer-output-reset"),
@@ -743,7 +743,6 @@ export function createImporter(client, status) {
   const renderSource = () => {
     if (!source) {
       sourceView.clear();
-      ui.sourceInfo.textContent = "Load source and layout";
       return;
     }
     sourceView.image = source.bitmap;
@@ -751,13 +750,14 @@ export function createImporter(client, status) {
       const half = Math.max(1, Math.floor((layout?.tileSize ?? 16) / 2));
       const step = half * transform.scale;
       if (showGrid) {
-        drawGridLines(context, {
-          x: transform.offsetX,
-          y: transform.offsetY,
-          width: transform.imageWidth,
-          height: transform.imageHeight,
+        drawImageGrid(context, transform, {
           stepX: step,
           stepY: step,
+        });
+        drawImageGrid(context, transform, {
+          stepX: (layout?.tileSize ?? 16) * transform.scale,
+          stepY: (layout?.tileSize ?? 16) * transform.scale,
+          color: "rgba(170, 170, 195, 0.75)",
         });
       }
       if (!layout) {
@@ -776,21 +776,34 @@ export function createImporter(client, status) {
         );
       }
 
-      const mapping = currentMapping();
-      if (mapping) {
+      const drawQuadrantOutline = (quadrant, color, lineWidth) => {
+        const mapping = selectedQuadrantMapping(quadrant);
+        if (!isMapping(mapping)) {
+          return;
+        }
         const sourceX = (regionX * 2 + mapping.x) * step;
         const sourceY = (regionY * 2 + mapping.y) * step;
-        context.strokeStyle = "#ff0044";
-        context.lineWidth = 2;
+        context.strokeStyle = color;
+        context.lineWidth = lineWidth;
         context.strokeRect(
           transform.offsetX + sourceX,
           transform.offsetY + sourceY,
           step,
           step,
         );
+      };
+      for (let quadrant = 0; quadrant < 4 * segments(layout); quadrant++) {
+        if (quadrant !== selectedQuadrant) {
+          drawQuadrantOutline(quadrant, "#a22633", 1);
+        }
       }
+      drawQuadrantOutline(selectedQuadrant, "#ff0044", 2);
+      drawOriginMarker(
+        context,
+        transform.offsetX + regionX * 2 * step,
+        transform.offsetY + regionY * 2 * step,
+      );
     });
-    ui.sourceInfo.textContent = `${source.name} · ${source.width}×${source.height} · region ${regionX},${regionY}`;
   };
 
   const drawMaskPieces = (context, transform) => {
@@ -853,11 +866,7 @@ export function createImporter(client, status) {
 
         const cellWidth = layout.cellWidth * transform.scale;
         const cellHeight = layout.cellHeight * transform.scale;
-        drawGridLines(context, {
-          x: transform.offsetX,
-          y: transform.offsetY,
-          width: transform.imageWidth,
-          height: transform.imageHeight,
+        drawImageGrid(context, transform, {
           stepX: cellWidth,
           stepY: cellHeight,
         });
@@ -869,14 +878,11 @@ export function createImporter(client, status) {
           }
           const col = slot % 4;
           const row = Math.floor(slot / 4);
+          const cellX = transform.offsetX + col * cellWidth;
+          const cellY = transform.offsetY + row * cellHeight;
           context.strokeStyle = selected ? "#ff0044" : "#e43b44";
           context.lineWidth = selected ? 2 : 1;
-          context.strokeRect(
-            transform.offsetX + col * cellWidth,
-            transform.offsetY + row * cellHeight,
-            cellWidth,
-            cellHeight,
-          );
+          context.strokeRect(cellX, cellY, cellWidth, cellHeight);
         }
       },
       maskMode === "below" ? drawMaskPieces : null,
@@ -1090,7 +1096,11 @@ export function createImporter(client, status) {
 
   attachPanZoom(sourceView, renderSource);
   attachPanZoom(outputView, renderOutput);
-  const previewPanZoom = attachCssPanZoom(ui.preview.parentElement, ui.preview);
+  const previewPanZoom = attachCssPanZoom(
+    ui.preview.parentElement,
+    ui.preview,
+    preview.setViewTransform,
+  );
   ui.sourceReset.addEventListener("click", () => {
     sourceView.resetView();
     renderSource();

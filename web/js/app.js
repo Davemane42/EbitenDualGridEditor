@@ -5,7 +5,6 @@ import { createImporter } from "./importer.js";
 import { byId } from "./ui/dom.js";
 
 const engine = createEngineClient();
-const engineStatus = byId("engine-status");
 const modeButtons = {
   generator: byId("mode-generator"),
   importer: byId("mode-importer"),
@@ -53,11 +52,7 @@ function createStatus(element) {
 async function startEngine() {
   try {
     await engine.ready();
-    engineStatus.textContent = "Engine ready";
-    engineStatus.classList.add("is-ready");
   } catch (error) {
-    engineStatus.textContent = "Engine failed";
-    engineStatus.classList.add("is-error");
     status.fail("Engine failed", error);
   }
 }

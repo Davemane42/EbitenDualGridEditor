@@ -3,7 +3,7 @@ import {
   ImageView,
   attachCssPanZoom,
   attachPanZoom,
-  drawGridLines,
+  drawImageGrid,
 } from "./canvas/imageView.js";
 import { shapeLabel } from "./layout/model.js";
 import { pickAsset } from "./ui/assetDialog.js";
@@ -420,11 +420,7 @@ export function createGenerator(client, status) {
     sourceView.draw((context, transform) => {
       const cellWidth = geometry.cellWidth * transform.scale;
       const cellHeight = geometry.cellHeight * transform.scale;
-      drawGridLines(context, {
-        x: transform.offsetX,
-        y: transform.offsetY,
-        width: transform.imageWidth,
-        height: transform.imageHeight,
+      drawImageGrid(context, transform, {
         stepX: cellWidth,
         stepY: cellHeight,
       });
@@ -468,11 +464,7 @@ export function createGenerator(client, status) {
     outputView.draw((context, transform) => {
       const cellWidth = geometry.cellWidth * transform.scale;
       const cellHeight = geometry.cellHeight * transform.scale;
-      drawGridLines(context, {
-        x: transform.offsetX,
-        y: transform.offsetY,
-        width: transform.imageWidth,
-        height: transform.imageHeight,
+      drawImageGrid(context, transform, {
         stepX: cellWidth,
         stepY: cellHeight,
         color: "rgba(120, 120, 140, 0.65)",
@@ -526,7 +518,11 @@ export function createGenerator(client, status) {
 
   attachPanZoom(sourceView, renderAll);
   attachPanZoom(outputView, renderOutput);
-  const previewPanZoom = attachCssPanZoom(ui.preview.parentElement, ui.preview);
+  const previewPanZoom = attachCssPanZoom(
+    ui.preview.parentElement,
+    ui.preview,
+    preview.setViewTransform,
+  );
   ui.sourceReset.addEventListener("click", () => {
     sourceView.resetView();
     renderAll();

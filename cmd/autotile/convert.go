@@ -18,6 +18,9 @@ const convertUsage = `Usage: autotile convert [options]
 
 Convert source artwork using a version 1 quadrant layout.
 
+Insert / after a flag's leading dash(es), such as --/quiet, to syntax-check
+the flag and its value without applying it.
+
 Options:
   --source PATH         Source PNG (required)
   --layout PATH         Version 1 layout JSON (required)
@@ -44,12 +47,14 @@ func runConvert(args []string, stdout io.Writer) error {
 	var opts convertFlags
 	fs := flag.NewFlagSet("convert", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	fs.StringVar(&opts.source, "source", "", "source PNG")
-	fs.StringVar(&opts.layout, "layout", "", "version 1 layout JSON")
-	fs.StringVar(&opts.output, "output", "", "output PNG path")
-	fs.StringVar(&opts.region, "region", "0,0", "source region origin X,Y")
-	fs.StringVar(&opts.placeholder, "placeholder", "FF00FFFF", "placeholder color")
-	fs.BoolVar(&opts.quiet, "quiet", false, "suppress the success summary")
+	commentedHelpFlag(fs, "h")
+	commentedHelpFlag(fs, "help")
+	stringFlag(fs, &opts.source, "source", "", "source PNG")
+	stringFlag(fs, &opts.layout, "layout", "", "version 1 layout JSON")
+	commentedOutput := stringFlag(fs, &opts.output, "output", "", "output PNG path")
+	commentedRegion := stringFlag(fs, &opts.region, "region", "0,0", "source region origin X,Y")
+	commentedPlaceholder := stringFlag(fs, &opts.placeholder, "placeholder", "FF00FFFF", "placeholder color")
+	boolFlag(fs, &opts.quiet, "quiet", false, "suppress the success summary")
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			fmt.Fprint(stdout, convertUsage)
@@ -59,6 +64,15 @@ func runConvert(args []string, stdout io.Writer) error {
 	}
 	if fs.NArg() != 0 {
 		return usagef("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	if err := validatePNGOutput(*commentedOutput); err != nil {
+		return err
+	}
+	if _, err := parseRegion("--/region", *commentedRegion); err != nil {
+		return err
+	}
+	if _, err := autotile.ParsePlaceholder(*commentedPlaceholder); err != nil {
+		return usagef("--/placeholder: %v", err)
 	}
 	if strings.TrimSpace(opts.source) == "" {
 		return usagef("--source is required")
@@ -72,7 +86,7 @@ func runConvert(args []string, stdout io.Writer) error {
 	if err := validatePNGOutput(opts.output); err != nil {
 		return err
 	}
-	region, err := parseRegion(opts.region)
+	region, err := parseRegion("--region", opts.region)
 	if err != nil {
 		return err
 	}
@@ -117,21 +131,21 @@ func runConvert(args []string, stdout io.Writer) error {
 	return nil
 }
 
-func parseRegion(value string) (image.Point, error) {
+func parseRegion(name, value string) (image.Point, error) {
 	parts := strings.Split(value, ",")
 	if len(parts) != 2 {
-		return image.Point{}, usagef("--region must be X,Y")
+		return image.Point{}, usagef("%s must be X,Y", name)
 	}
 	x, err := strconv.Atoi(strings.TrimSpace(parts[0]))
 	if err != nil {
-		return image.Point{}, usagef("--region X must be a whole number")
+		return image.Point{}, usagef("%s X must be a whole number", name)
 	}
 	y, err := strconv.Atoi(strings.TrimSpace(parts[1]))
 	if err != nil {
-		return image.Point{}, usagef("--region Y must be a whole number")
+		return image.Point{}, usagef("%s Y must be a whole number", name)
 	}
 	if x < 0 || y < 0 {
-		return image.Point{}, usagef("--region coordinates cannot be negative")
+		return image.Point{}, usagef("%s coordinates cannot be negative", name)
 	}
 	return image.Pt(x, y), nil
 }

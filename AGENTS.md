@@ -100,12 +100,15 @@ WASM boundary.
 - `layout/model.js` owns the editable layout v1 representation, shape metadata,
   variant flattening, quadrant transforms, segment resizing, footprint/outline,
   and PNG filename helpers.
-- `canvas/imageView.js` owns source/output canvas fit, zoom, pan, DPR sizing,
-  grid/overlay drawing, and CSS preview pan/zoom. Preview listeners attach to
-  the full `.canvas-shell` while the canvas element receives the transform.
+- `canvas/imageView.js` owns source/output canvas fit, zoom, pan, shared canvas
+  backing-store sizing, image-aligned grid/overlay drawing, origin markers, and
+  common wheel, middle-drag, and touch gestures. Preview listeners attach to the
+  full `.canvas-shell` while the canvas element receives the transform.
 - `canvas/preview.js` owns the four preview patterns, variant grouping, and
-  responsive preview drawing. The canvas bitmap covers its shell; the pattern
-  is fitted inside it.
+  responsive preview drawing. Tiles are composed at native resolution and
+  upscaled by an integer factor. A separate overlay canvas draws 1 px grid
+  lines and follows the image's pan/zoom without being CSS-transformed. The
+  canvas bitmap covers its shell; the pattern is fitted inside it.
 - `ui/files.js` owns image decoding via ImageBitmap, downloads, save picker
   fallback, basename handling, and PNG filename normalization.
 - `ui/shapePicker.js` owns the shared 16-shape dialog. The grid is built once.
@@ -235,6 +238,9 @@ Engine rules:
   placeholder, and quiet mode.
 - Output paths may omit an extension or end in `.png`; other extensions are
   rejected.
+- Insert `/` after a flag's leading dash(es) to comment it out (`-/help`,
+  `--/quiet`). Commented flags and values are syntax-checked without affecting
+  execution; required options must still be active.
 - Exit codes: `0` success, `1` runtime/input error, `2` usage error.
 - The CLI must remain headless and use the same engine as the browser.
 
@@ -311,12 +317,19 @@ DOM IDs use mode prefixes:
 
 - `generator-*`
 - `importer-*`
-- shared: `asset-*`, `shape-picker-*`, `save-layout-*`, `mode-*`, `status`,
-  `engine-status`
+- shared: `asset-*`, `shape-picker-*`, `save-layout-*`, `mode-*`, `status`
 
 Most controls are looked up once in the mode controller's `ui` object. Dialogs
 close through `[data-close-dialog]` delegated in `app.js` or native dialog
 close events. Filename dialogs use `openFilenameDialog`.
+
+`style.css` uses `.panel-controls` for shared header actions and
+`--workspace-gap` for workspace spacing. Both editor modes use a desktop grid
+of `4fr 3fr 1fr`: Source occupies the left half, Output three-quarters of the
+right half, and Selected tile one-quarter. Preview spans the right half below
+them. At 1050 px Source spans the top row; at 680 px all panels stack in one
+column. Mobile toolbar buttons use automatic equal-width grid columns, so
+their sizing does not depend on mode-specific selectors.
 
 Generator state includes:
 
@@ -376,16 +389,19 @@ node --check <changed JS files>
 Browser checks:
 
 - Open `http://localhost:8080/test.html` for the local smoke suite. It covers
-  shape metadata, variant grouping/names, tokenized generation and conversion,
+  shape metadata, variant grouping/names, native-resolution preview scaling,
+  grid synchronization, canvas gestures, tokenized generation and conversion,
   layout edits, Go sidecar construction, and error propagation.
 - Generator: source/mask, variants, shape picker, rotate/flip/clear, sidecar.
 - Importer: source/layout, add/remove rows, naming, shape picker, mask
   Off/Above/Below, Unset, Clear Cell/All confirmations.
-- Zoom/pan/Center on Source, Output, and previews.
+- Zoom/pan/Center on Source, Output, and previews, including touch-drag and
+  pinch gestures.
 - Save Layout, both export flows, and subpath hosting.
 - Compare exported PNGs byte-for-byte with the CLI for identical inputs.
-- Verify the header remains usable at narrow widths; the two-row header
-  breakpoint is 1050 px.
+- Verify the header remains usable at narrow widths; it switches layout at
+  1050 px and uses the compact mobile layout at 680 px. Status stays right of
+  the mode navigation and scrolls horizontally without a visible scrollbar.
 
 Do not leave generated artifacts in the repository after browser work.
 

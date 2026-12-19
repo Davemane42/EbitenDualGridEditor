@@ -1,3 +1,24 @@
+export function resizeCanvas(canvas, width, height) {
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+}
+
+export function prepareCanvas(canvas, context, background = null) {
+  const dpr = window.devicePixelRatio || 1;
+  const width = Math.max(1, canvas.clientWidth);
+  const height = Math.max(1, canvas.clientHeight);
+  resizeCanvas(canvas, Math.round(width * dpr), Math.round(height * dpr));
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  context.clearRect(0, 0, width, height);
+  if (background) {
+    context.fillStyle = background;
+    context.fillRect(0, 0, width, height);
+  }
+  return { width, height, dpr };
+}
+
 export class ImageView {
   constructor(canvas, padding = 16) {
     this.canvas = canvas;
@@ -47,21 +68,8 @@ export class ImageView {
   }
 
   render() {
-    const dpr = window.devicePixelRatio || 1;
-    const width = Math.max(1, this.canvas.clientWidth);
-    const height = Math.max(1, this.canvas.clientHeight);
-    if (
-      this.canvas.width !== Math.round(width * dpr) ||
-      this.canvas.height !== Math.round(height * dpr)
-    ) {
-      this.canvas.width = Math.round(width * dpr);
-      this.canvas.height = Math.round(height * dpr);
-    }
     const context = this.context;
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    context.clearRect(0, 0, width, height);
-    context.fillStyle = "#1f1f28";
-    context.fillRect(0, 0, width, height);
+    const { width, height } = prepareCanvas(this.canvas, this.context, "#1f1f28");
     if (!this.image) {
       context.fillStyle = "#8d8d9b";
       context.font = "13px ui-sans-serif, system-ui, sans-serif";
@@ -155,7 +163,7 @@ export class ImageView {
   }
 }
 
-export function attachCssPanZoom(surface, target = surface) {
+export function attachCssPanZoom(surface, target = surface, onChange = () => {}) {
   let zoom = 1;
   let panX = 0;
   let panY = 0;
@@ -163,19 +171,73 @@ export function attachCssPanZoom(surface, target = surface) {
   target.style.transformOrigin = "center center";
   const apply = () => {
     target.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+    onChange({ zoom, panX, panY });
+  };
+  const zoomAt = (factor, clientX, clientY) => {
+    const rect = surface.getBoundingClientRect();
+    const x = clientX - rect.left - rect.width / 2;
+    const y = clientY - rect.top - rect.height / 2;
+    const localX = (x - panX) / zoom;
+    const localY = (y - panY) / zoom;
+    zoom = Math.min(16, Math.max(0.25, zoom * factor));
+    panX = x - localX * zoom;
+    panY = y - localY * zoom;
   };
 
+  attachWheelZoom(surface, zoomAt, apply);
+  attachMiddleDrag(
+    surface,
+    {
+      panBy(dx, dy) {
+        panX += dx;
+        panY += dy;
+      },
+    },
+    apply,
+  );
+
+  attachTouchPanZoom(
+    surface,
+    {
+      panBy(dx, dy) {
+        panX += dx;
+        panY += dy;
+      },
+      zoomAt,
+    },
+    apply,
+  );
+
+  return {
+    reset() {
+      zoom = 1;
+      panX = 0;
+      panY = 0;
+      apply();
+    },
+  };
+}
+
+export function attachPanZoom(view, onChange) {
+  const canvas = view.canvas;
+  attachWheelZoom(canvas, view.zoomAt.bind(view), onChange);
+  attachMiddleDrag(canvas, view, onChange);
+  attachTouchPanZoom(canvas, view, onChange);
+}
+
+function attachWheelZoom(surface, zoomAt, onChange) {
   surface.addEventListener(
     "wheel",
     (event) => {
       event.preventDefault();
-      const factor = event.deltaY < 0 ? 1.15 : 1 / 1.15;
-      zoom = Math.min(16, Math.max(0.25, zoom * factor));
-      apply();
+      zoomAt(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX, event.clientY);
+      onChange();
     },
     { passive: false },
   );
+}
 
+function attachMiddleDrag(surface, gestures, onChange) {
   let dragging = false;
   let lastX = 0;
   let lastY = 0;
@@ -193,71 +255,163 @@ export function attachCssPanZoom(surface, target = surface) {
     if (!dragging) {
       return;
     }
-    panX += event.clientX - lastX;
-    panY += event.clientY - lastY;
-    lastX = event.clientX;
-    lastY = event.clientY;
-    apply();
-  });
-  surface.addEventListener("pointerup", (event) => {
-    if (event.button === 1 && dragging) {
-      dragging = false;
-      surface.releasePointerCapture(event.pointerId);
-    }
-  });
-
-  return {
-    reset() {
-      zoom = 1;
-      panX = 0;
-      panY = 0;
-      apply();
-    },
-  };
-}
-
-export function attachPanZoom(view, onChange) {
-  const canvas = view.canvas;
-  canvas.addEventListener(
-    "wheel",
-    (event) => {
-      event.preventDefault();
-      view.zoomAt(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX, event.clientY);
-      onChange();
-    },
-    { passive: false },
-  );
-
-  let dragging = false;
-  let lastX = 0;
-  let lastY = 0;
-  canvas.addEventListener("pointerdown", (event) => {
-    if (event.button !== 1) {
-      return;
-    }
-    dragging = true;
-    lastX = event.clientX;
-    lastY = event.clientY;
-    canvas.setPointerCapture(event.pointerId);
-  });
-  canvas.addEventListener("pointermove", (event) => {
-    if (!dragging) {
-      return;
-    }
-    view.panBy(event.clientX - lastX, event.clientY - lastY);
+    gestures.panBy(event.clientX - lastX, event.clientY - lastY);
     lastX = event.clientX;
     lastY = event.clientY;
     onChange();
   });
-  canvas.addEventListener("pointerup", (event) => {
-    if (event.button === 1 && dragging) {
-      dragging = false;
-      canvas.releasePointerCapture(event.pointerId);
+  const endDrag = (event) => {
+    if (!dragging || (event.type === "pointerup" && event.button !== 1)) {
+      return;
     }
+    dragging = false;
+    if (event.type === "pointerup") {
+      surface.releasePointerCapture(event.pointerId);
+    }
+  };
+  surface.addEventListener("pointerup", endDrag);
+  surface.addEventListener("pointercancel", endDrag);
+  surface.addEventListener("lostpointercapture", endDrag);
+}
+
+function attachTouchPanZoom(surface, gestures, onChange) {
+  const pointers = new Map();
+  let startX = 0;
+  let startY = 0;
+  let pinchDistance = 0;
+  let pinchCenter = null;
+  let moved = false;
+  let suppressClick = false;
+
+  const updatePinch = () => {
+    const [first, second] = [...pointers.values()];
+    if (!first || !second) {
+      pinchDistance = 0;
+      pinchCenter = null;
+      return;
+    }
+    pinchDistance = Math.hypot(second.x - first.x, second.y - first.y);
+    pinchCenter = {
+      x: (first.x + second.x) / 2,
+      y: (first.y + second.y) / 2,
+    };
+  };
+
+  surface.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch") {
+      return;
+    }
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    surface.setPointerCapture(event.pointerId);
+    if (pointers.size === 1) {
+      startX = event.clientX;
+      startY = event.clientY;
+      moved = false;
+      suppressClick = false;
+    } else {
+      moved = true;
+      updatePinch();
+    }
+  });
+
+  surface.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "touch") {
+      return;
+    }
+    const previous = pointers.get(event.pointerId);
+    if (!previous) {
+      return;
+    }
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+    if (pointers.size === 1) {
+      if (!moved && Math.hypot(event.clientX - startX, event.clientY - startY) < 6) {
+        return;
+      }
+      moved = true;
+      event.preventDefault();
+      gestures.panBy(event.clientX - previous.x, event.clientY - previous.y);
+      onChange();
+      return;
+    }
+
+    const previousDistance = pinchDistance;
+    const previousCenter = pinchCenter;
+    updatePinch();
+    if (!pinchCenter || !previousCenter) {
+      return;
+    }
+    event.preventDefault();
+    gestures.panBy(pinchCenter.x - previousCenter.x, pinchCenter.y - previousCenter.y);
+    if (pinchDistance > 0 && previousDistance > 0) {
+      gestures.zoomAt(pinchDistance / previousDistance, pinchCenter.x, pinchCenter.y);
+    }
+    onChange();
+  });
+
+  const endPointer = (event) => {
+    if (event.pointerType !== "touch" || !pointers.has(event.pointerId)) {
+      return;
+    }
+    pointers.delete(event.pointerId);
+    suppressClick = moved;
+    if (pointers.size === 1) {
+      const [remaining] = pointers.values();
+      startX = remaining.x;
+      startY = remaining.y;
+    }
+    updatePinch();
+  };
+  surface.addEventListener("pointerup", endPointer);
+  surface.addEventListener("pointercancel", endPointer);
+  surface.addEventListener("lostpointercapture", endPointer);
+
+  surface.addEventListener(
+    "click",
+    (event) => {
+      if (!suppressClick) {
+        return;
+      }
+      suppressClick = false;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    { capture: true },
+  );
+}
+
+export function drawOriginMarker(context, x, y) {
+  context.save();
+  context.beginPath();
+  context.arc(x, y, 4.5, 0, Math.PI * 2);
+  context.moveTo(x - 8, y);
+  context.lineTo(x + 8, y);
+  context.moveTo(x, y - 8);
+  context.lineTo(x, y + 8);
+  context.strokeStyle = "#17171f";
+  context.lineWidth = 3;
+  context.stroke();
+  context.strokeStyle = "#ffd166";
+  context.lineWidth = 1.25;
+  context.stroke();
+  context.fillStyle = "#ffd166";
+  context.beginPath();
+  context.arc(x, y, 1.5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+export function drawImageGrid(context, transform, options) {
+  drawGridLines(context, {
+    x: transform.offsetX,
+    y: transform.offsetY,
+    width: transform.imageWidth,
+    height: transform.imageHeight,
+    ...options,
   });
 }
 
-export function drawGridLines(
+function drawGridLines(
   context,
   {
     x,

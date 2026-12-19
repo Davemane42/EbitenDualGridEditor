@@ -1,3 +1,4 @@
+import { prepareCanvas, resizeCanvas } from "./imageView.js";
 import { shapeNames, shapeSourceCell } from "../layout/model.js";
 
 const previewShapes = [
@@ -76,12 +77,21 @@ export function groupVariants(entries) {
 
 export function createPreview(canvas, shapeSelect) {
   const context = canvas.getContext("2d");
-  if (!context) {
+  const composition = document.createElement("canvas");
+  const compositionContext = composition.getContext("2d");
+  const gridCanvas = document.createElement("canvas");
+  gridCanvas.className = "preview-grid-overlay";
+  gridCanvas.setAttribute("aria-hidden", "true");
+  const gridContext = gridCanvas.getContext("2d");
+  if (!context || !compositionContext || !gridContext) {
     throw new Error("Canvas 2D is unavailable");
   }
+  canvas.insertAdjacentElement("afterend", gridCanvas);
 
   let shapeId = defaultPreviewShape;
   let state = null;
+  let grid = null;
+  let viewTransform = { zoom: 1, panX: 0, panY: 0 };
 
   shapeSelect.replaceChildren();
   for (const shape of previewShapes) {
@@ -94,7 +104,8 @@ export function createPreview(canvas, shapeSelect) {
 
   const redraw = () => {
     if (state) {
-      drawPreview(canvas, context, state, shapeId);
+      grid = drawPreview(canvas, context, composition, compositionContext, state, shapeId);
+      drawPreviewGrid(gridCanvas, gridContext, grid, state.showGrid, viewTransform);
     }
   };
   shapeSelect.addEventListener("change", () => {
@@ -111,35 +122,29 @@ export function createPreview(canvas, shapeSelect) {
       state = { image, geometry, showGrid, variants };
       redraw();
     },
+    setViewTransform(transform) {
+      viewTransform = transform;
+      if (state) {
+        drawPreviewGrid(gridCanvas, gridContext, grid, state.showGrid, viewTransform);
+      }
+    },
   };
-}
-
-function ensureCanvasSize(canvas, width, height) {
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
 }
 
 function drawPreview(
   canvas,
   context,
-  { image, geometry, showGrid, variants },
+  composition,
+  compositionContext,
+  { image, geometry, variants },
   shapeId,
 ) {
   if (!image) {
-    const dpr = window.devicePixelRatio || 1;
-    const width = Math.max(1, canvas.clientWidth);
-    const height = Math.max(1, canvas.clientHeight);
-    ensureCanvasSize(canvas, Math.round(width * dpr), Math.round(height * dpr));
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    context.clearRect(0, 0, width, height);
-    context.fillStyle = "#1f1f28";
-    context.fillRect(0, 0, width, height);
+    prepareCanvas(canvas, context, "#1f1f28");
     context.fillStyle = "#8d8d9b";
     context.font = "13px ui-sans-serif, system-ui, sans-serif";
     context.fillText("No preview", 14, 24);
-    return;
+    return null;
   }
 
   const shape = previewShapes.find((entry) => entry.id === shapeId) ?? previewShapes[0];
@@ -152,22 +157,22 @@ function drawPreview(
   const overhang = Math.max(0, geometry.originY - tileSize);
   const renderWidth = displayColumns * tileSize;
   const renderHeight = displayRows * tileSize + overhang;
-  const viewWidth = Math.max(1, canvas.clientWidth);
-  const viewHeight = Math.max(1, canvas.clientHeight);
-  const dpr = window.devicePixelRatio || 1;
-  ensureCanvasSize(canvas, Math.round(viewWidth * dpr), Math.round(viewHeight * dpr));
-  context.setTransform(dpr, 0, 0, dpr, 0, 0);
-  context.clearRect(0, 0, viewWidth, viewHeight);
-  context.fillStyle = "#1f1f28";
-  context.fillRect(0, 0, viewWidth, viewHeight);
+  const { width: viewWidth, height: viewHeight } = prepareCanvas(
+    canvas,
+    context,
+    "#1f1f28",
+  );
   const fit = Math.min(viewWidth / renderWidth, viewHeight / renderHeight);
-  const offsetX = (viewWidth - renderWidth * fit) / 2;
-  const offsetY = (viewHeight - renderHeight * fit) / 2;
+  const scale = fit >= 1 ? Math.floor(fit) : fit;
+  const offsetX = (viewWidth - renderWidth * scale) / 2;
+  const offsetY = (viewHeight - renderHeight * scale) / 2;
   context.imageSmoothingEnabled = false;
-  context.save();
-  context.translate(offsetX, offsetY);
-  context.scale(fit, fit);
-  context.translate(0, overhang);
+  resizeCanvas(composition, renderWidth, renderHeight);
+  compositionContext.setTransform(1, 0, 0, 1, 0, 0);
+  compositionContext.clearRect(0, 0, renderWidth, renderHeight);
+  compositionContext.imageSmoothingEnabled = false;
+  compositionContext.save();
+  compositionContext.translate(0, overhang);
   for (let y = 0; y < displayRows; y++) {
     for (let x = 0; x < displayColumns; x++) {
       const bitmask =
@@ -193,7 +198,7 @@ function drawPreview(
       }
       const destinationX = x * tileSize + tileSize / 2 - geometry.originX;
       const destinationY = y * tileSize + tileSize - geometry.originY;
-      context.drawImage(
+      compositionContext.drawImage(
         image,
         sourceCol * geometry.cellWidth,
         sourceRow * geometry.cellHeight,
@@ -206,27 +211,45 @@ function drawPreview(
       );
     }
   }
-  if (showGrid) {
-    const gridLeft = 0.5 * tileSize;
-    const gridTop = 0.5 * tileSize;
-    const gridRight = (columns + 0.5) * tileSize;
-    const gridBottom = (rows + 0.5) * tileSize;
-    context.strokeStyle = "rgba(120, 120, 140, 0.55)";
-    context.lineWidth = 1;
-    for (let x = 0; x <= columns; x++) {
-      const px = (x + 0.5) * tileSize + 0.5;
-      context.beginPath();
-      context.moveTo(px, gridTop);
-      context.lineTo(px, gridBottom);
-      context.stroke();
-    }
-    for (let y = 0; y <= rows; y++) {
-      const py = (y + 0.5) * tileSize + 0.5;
-      context.beginPath();
-      context.moveTo(gridLeft, py);
-      context.lineTo(gridRight, py);
-      context.stroke();
-    }
+  compositionContext.restore();
+  context.save();
+  context.translate(offsetX, offsetY);
+  context.scale(scale, scale);
+  context.drawImage(composition, 0, 0);
+  context.restore();
+  return { viewWidth, viewHeight, offsetX, offsetY, scale, tileSize, overhang, columns, rows };
+}
+
+function drawPreviewGrid(canvas, context, grid, visible, transform) {
+  prepareCanvas(canvas, context);
+  if (!grid || !visible) {
+    return;
+  }
+
+  const point = (x, y) => ({
+    x: grid.viewWidth / 2 + transform.panX + (x - grid.viewWidth / 2) * transform.zoom,
+    y: grid.viewHeight / 2 + transform.panY + (y - grid.viewHeight / 2) * transform.zoom,
+  });
+  const left = point(grid.offsetX + 0.5 * grid.tileSize * grid.scale, 0).x;
+  const top = point(0, grid.offsetY + (grid.overhang + 0.5 * grid.tileSize) * grid.scale).y;
+  const right = point(grid.offsetX + (grid.columns + 0.5) * grid.tileSize * grid.scale, 0).x;
+  const bottom = point(0, grid.offsetY + (grid.overhang + (grid.rows + 0.5) * grid.tileSize) * grid.scale).y;
+  context.save();
+  context.strokeStyle = "rgba(120, 120, 140, 0.55)";
+  context.lineWidth = 1;
+  for (let x = 0; x <= grid.columns; x++) {
+    const px = point(grid.offsetX + (x + 0.5) * grid.tileSize * grid.scale, 0).x + 0.5;
+    context.beginPath();
+    context.moveTo(px, top);
+    context.lineTo(px, bottom);
+    context.stroke();
+  }
+  for (let y = 0; y <= grid.rows; y++) {
+    const py = point(0, grid.offsetY + (grid.overhang + (y + 0.5) * grid.tileSize) * grid.scale).y + 0.5;
+    context.beginPath();
+    context.moveTo(left, py);
+    context.lineTo(right, py);
+    context.stroke();
   }
   context.restore();
 }
